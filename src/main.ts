@@ -320,7 +320,7 @@ async function buildWorld() {
   shadowBody.position.y = 1.05; hallwayShadow.add(shadowBody);
   const shadowEyes = new THREE.Mesh(new THREE.BoxGeometry(.19, .035, .025), new THREE.MeshBasicMaterial({ color: 0x7c241b }));
   shadowEyes.position.set(0, 1.55, .22); hallwayShadow.add(shadowEyes);
-  hallwayShadow.position.set(0, .05, 28.4); hallwayShadow.visible = false; scene.add(hallwayShadow);
+  hallwayShadow.position.set(0, .05, 28.4); hallwayShadow.rotation.y = Math.PI; hallwayShadow.visible = false; scene.add(hallwayShadow);
 
   const board = box('Chalkboard', new THREE.Vector3(0, 2.65, -16.7), new THREE.Vector3(5.6, 1.25, .08), mat(0x14221f), false);
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
@@ -441,13 +441,13 @@ function move(dt: number) {
   body.setNextKinematicTranslation(next);
   camera.position.set(next.x, next.y + .63, next.z);
 }
-function updateChapterProgress() {
+function updateChapterProgress(dt: number) {
   if (doorOpen && !chapterTransitioned && camera.position.z > 9.2) {
     chapterTransitioned = true;
     objective.textContent = 'Follow the emergency lights to the stairwell.';
     say('THE HALLWAY STRETCHES FAR BEYOND THE SCHOOL.', 3600);
   }
-  updateHallwayHorror(Math.min(clock.getDelta(), .05));
+  updateHallwayHorror(dt);
   if (chapterTransitioned && !chapterComplete && camera.position.z > 29.8) {
     chapterComplete = true; started = false;
     document.querySelector<HTMLElement>('#chapter-complete')?.classList.remove('hidden');
@@ -458,7 +458,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05);
   if (started && !gameOver) {
-    move(dt); updateEnemy(dt); updateChapterProgress(); const target = nearestTarget(); hint.textContent = target?.label ?? '';
+    move(dt); updateEnemy(dt); updateChapterProgress(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
     shotCooldown = Math.max(0, shotCooldown - dt);
     recoil = THREE.MathUtils.damp(recoil, 0, 13, dt);
     const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
