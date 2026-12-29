@@ -24,6 +24,7 @@ assert.match(ts, /shotCooldown/, 'Weapon fire rate is limited');
 assert.match(ts, /reserveAmmo/, 'Reserve ammunition is tracked');
 assert.match(ts, /function createEnemy\(\)/, 'Enemy encounter is created');
 assert.match(ts, /function updateEnemy\(dt: number\)/, 'Enemy pursuit and attack update exists');
+assert.match(ts, /enemyGroup\.visible = true/, 'Waking the encounter reveals the enemy');
 assert.match(ts, /function damageEnemy\(amount: number\)/, 'Enemy health and damage are implemented');
 assert.match(ts, /function damagePlayer\(amount: number\)/, 'Player health and damage are implemented');
 assert.match(ts, /enemyController\.computeColliderMovement/, 'Enemy movement uses obstacle-aware controller');
