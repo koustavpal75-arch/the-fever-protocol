@@ -103,6 +103,7 @@ function updateEnemyHealth() {
 function wakeEnemy() {
   if (enemyAwake || enemyHealth <= 0) return;
   enemyAwake = true;
+  enemyGroup.visible = true;
   updateEnemyHealth();
   say('A SHAPE MOVES BETWEEN THE DESKS.', 3200);
 }
