@@ -31,7 +31,10 @@ const clock = new THREE.Clock();
 const raycaster = new THREE.Raycaster();
 const keys = new Set<string>();
 const targets: Target[] = [];
-let yaw = 0, pitch = 0, started = false, hasKey = false, doorOpen = false, ammo = 9;
+let viewmodel: THREE.Group;
+let recoil = 0;
+let shotCooldown = 0;
+let yaw = 0, pitch = 0, started = false, hasKey = false, doorOpen = false, ammo = 9, reserveAmmo = 36, reloading = false;
 let moveX = 0, moveY = 0, movePointer: number | null = null, lookPointer: number | null = null;
 let lastLookX = 0, lastLookY = 0, messageTime = 0;
 
@@ -52,6 +55,34 @@ function light(color: number, intensity: number, x: number, y: number, z: number
   bulb.position.copy(lamp.position); scene.add(bulb);
 }
 function say(text: string, ms = 2400) { message.textContent = text; messageTime = ms / 1000; }
+function createViewmodel() {
+  viewmodel = new THREE.Group();
+  viewmodel.position.set(.34, -.31, -.58);
+  viewmodel.rotation.set(-.04, -.08, 0);
+  camera.add(viewmodel);
+
+  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x252a30, metalness: .78, roughness: .3 });
+  const slideMat = new THREE.MeshStandardMaterial({ color: 0x454c52, metalness: .82, roughness: .24 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0x24201e, roughness: .9 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x343b3e, roughness: .95 });
+  const seamMat = new THREE.MeshStandardMaterial({ color: 0x9b8152, metalness: .55, roughness: .5 });
+  const part = (geometry: THREE.BufferGeometry, material: THREE.Material, position: THREE.Vector3, rotation = new THREE.Euler()) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(position); mesh.rotation.copy(rotation); mesh.castShadow = true;
+    viewmodel.add(mesh); return mesh;
+  };
+
+  // Temporary procedural sidearm silhouette; replace with a licensed rigged model later.
+  part(new THREE.BoxGeometry(.16, .105, .39), slideMat, new THREE.Vector3(0, .015, -.12));
+  part(new THREE.BoxGeometry(.115, .065, .28), darkSteel, new THREE.Vector3(0, .068, -.16));
+  part(new THREE.CylinderGeometry(.025, .025, .25, 12), darkSteel, new THREE.Vector3(0, .055, -.43), new THREE.Euler(Math.PI / 2, 0, 0));
+  part(new THREE.BoxGeometry(.12, .2, .15), gripMat, new THREE.Vector3(0, -.13, .015), new THREE.Euler(-.2, 0, 0));
+  part(new THREE.BoxGeometry(.13, .025, .13), darkSteel, new THREE.Vector3(0, -.245, .035));
+  part(new THREE.BoxGeometry(.035, .018, .035), seamMat, new THREE.Vector3(0, .078, -.05));
+  // Simplified gloved support hand and sleeve are placeholders, not final character assets.
+  part(new THREE.CapsuleGeometry(.075, .25, 4, 8), gloveMat, new THREE.Vector3(-.13, -.19, .12), new THREE.Euler(.15, 0, -.7));
+  part(new THREE.CapsuleGeometry(.09, .27, 4, 8), new THREE.MeshStandardMaterial({ color: 0x252b34, roughness: 1 }), new THREE.Vector3(-.19, -.3, .29), new THREE.Euler(.15, 0, -.55));
+}
 function addTarget(mesh: THREE.Object3D, label: string, action: () => void) { targets.push({ mesh, label, action }); }
 
 async function buildWorld() {
@@ -62,6 +93,8 @@ async function buildWorld() {
   controller.setSlideEnabled(true);
   controller.setMaxSlopeClimbAngle(Math.PI / 4);
   controller.setMinSlopeSlideAngle(Math.PI / 3);
+  scene.add(camera);
+  createViewmodel();
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
   const sun = new THREE.DirectionalLight(0x9baac0, 1.1);
   sun.position.set(-5, 9, 4); scene.add(sun);
@@ -140,13 +173,30 @@ function nearestTarget(): Target | null {
   return best;
 }
 function interact() { const target = nearestTarget(); target ? target.action() : say('NOTHING WITHIN REACH.', 900); }
+function updateAmmo() { document.querySelector('#ammo')!.textContent = ammo + ' / ' + reserveAmmo; }
 function shoot() {
-  if (!started) return;
+  if (!started || reloading || shotCooldown > 0) return;
   if (ammo <= 0) { say('EMPTY. RELOAD WITH R.', 900); return; }
-  ammo--; document.querySelector('#ammo')!.textContent = ammo + ' / 36'; say('BANG', 180);
+  ammo--; updateAmmo(); shotCooldown = .24; recoil = Math.min(recoil + .11, .2); say('BANG', 180);
   const flash = new THREE.PointLight(0xffc27a, 8, 4);
   flash.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(.7));
   scene.add(flash); setTimeout(() => scene.remove(flash), 55);
+  // Hitscan is deliberately limited to a visible impact flash until enemy health is implemented.
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hit = raycaster.intersectObjects(scene.children, true).find(h => h.object !== viewmodel && !viewmodel.children.includes(h.object));
+  if (hit && hit.distance < 35) {
+    const mark = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 6), new THREE.MeshBasicMaterial({ color: 0xd8a76b }));
+    mark.position.copy(hit.point); mark.quaternion.copy(camera.quaternion); scene.add(mark);
+    setTimeout(() => { scene.remove(mark); mark.geometry.dispose(); (mark.material as THREE.Material).dispose(); }, 1800);
+  }
+}
+function reload() {
+  if (!started || reloading || ammo === 9 || reserveAmmo <= 0) return;
+  reloading = true; say('RELOADING…', 1400);
+  setTimeout(() => {
+    const needed = 9 - ammo, loaded = Math.min(needed, reserveAmmo);
+    ammo += loaded; reserveAmmo -= loaded; reloading = false; updateAmmo(); say('READY.', 650);
+  }, 1350);
 }
 function setLook(dx: number, dy: number) {
   yaw -= dx * .0022; pitch = THREE.MathUtils.clamp(pitch - dy * .0022, -1.35, 1.35);
@@ -174,6 +224,13 @@ function animate() {
   const dt = Math.min(clock.getDelta(), .05);
   if (started) {
     move(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
+    shotCooldown = Math.max(0, shotCooldown - dt);
+    recoil = THREE.MathUtils.damp(recoil, 0, 13, dt);
+    const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
+    const t = clock.elapsedTime;
+    viewmodel.position.y = -.31 + Math.sin(t * 9) * .008 * moving - recoil * .45;
+    viewmodel.position.x = .34 + Math.cos(t * 4.5) * .006 * moving;
+    viewmodel.rotation.x = -.04 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
   }
@@ -183,7 +240,7 @@ function animate() {
 window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyE') interact();
-  if (e.code === 'KeyR') { ammo = 9; document.querySelector('#ammo')!.textContent = '9 / 36'; say('RELOADED', 700); }
+  if (e.code === 'KeyR') reload();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 renderer.domElement.addEventListener('click', () => {
@@ -206,6 +263,7 @@ document.querySelector<HTMLButtonElement>('#start-button')!.addEventListener('cl
 });
 document.querySelector<HTMLButtonElement>('#fire-button')!.addEventListener('pointerdown', e => { e.preventDefault(); shoot(); });
 document.querySelector<HTMLButtonElement>('#use-button')!.addEventListener('pointerdown', e => { e.preventDefault(); interact(); });
+document.querySelector<HTMLButtonElement>('#reload-button')!.addEventListener('pointerdown', e => { e.preventDefault(); reload(); });
 
 const moveZone = document.querySelector<HTMLDivElement>('#move-zone')!;
 const moveStick = document.querySelector<HTMLDivElement>('#move-stick')!;
