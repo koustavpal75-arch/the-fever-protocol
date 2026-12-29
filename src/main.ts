@@ -230,7 +230,14 @@ lookZone.addEventListener('pointermove', e => {
 function releaseLook(e: PointerEvent) { if (e.pointerId === lookPointer) lookPointer = null; }
 lookZone.addEventListener('pointerup', releaseLook); lookZone.addEventListener('pointercancel', releaseLook);
 
-await buildWorld();
-hud.classList.remove('hidden');
-startScreen.classList.remove('hidden');
-animate();
+void (async () => {
+  try {
+    await buildWorld();
+    hud.classList.remove('hidden');
+    startScreen.classList.remove('hidden');
+    animate();
+  } catch (error) {
+    console.error('Failed to initialise the game:', error);
+    loading.innerHTML = '<strong>LOAD ERROR</strong><p>THE DREAM COULD NOT BE RECONSTRUCTED. RELOAD TO TRY AGAIN.</p>';
+  }
+})();
