@@ -43,3 +43,12 @@ npm run build
 6. Mobile optimisation, accessibility, QA and polish
 
 All third-party assets must have individually verified licences before inclusion. No paid assets are required or assumed.
+
+## Browser preview
+
+The development branch includes a GitHub Pages deployment workflow. To publish its playable browser preview, open **Settings → Pages** for this repository and set **Build and deployment → Source** to **GitHub Actions**. The workflow then builds the Vite app and deploys it from `fever-protocol-foundation`; `main` is not modified.
+
+The GitHub Pages project URL is expected to be:
+`https://koustavpal75-arch.github.io/the-fever-protocol/`
+
+The preview is a work-in-progress prototype, not the complete game.
