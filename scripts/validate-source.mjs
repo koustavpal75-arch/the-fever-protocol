@@ -29,6 +29,10 @@ assert.match(ts, /enemyArms\.forEach/, 'Enemy attack and locomotion pose animati
 assert.match(ts, /enemyLegs\.forEach/, 'Enemy gait animation exists');
 assert.match(ts, /function updateChapterProgress\(dt: number\)/, 'Hallway progression is implemented');
 assert.match(ts, /function startAtmosphere\(\)/, 'Procedural ambient audio is created');
+assert.match(ts, /await import\('@dimforge\/rapier3d-compat'\)/, 'Physics engine is loaded on demand');
+assert.doesNotMatch(ts, /^import RAPIER from/m, 'Physics engine is not part of the initial app bundle');
+assert.match(ts, /if \(!gameLoopStarted\)/, 'Game world initialises only when the player starts');
+
 assert.match(ts, /audioContext\.resume\(\)/, 'Audio starts or resumes after the start-button gesture');
 assert.match(ts, /function playHorrorCue\(/, 'Original synthesized horror cues are available');
 assert.match(ts, /function updateHallwayHorror\(dt: number\)/, 'Scripted hallway suspense events update');
