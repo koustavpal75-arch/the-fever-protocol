@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import './style.css';
+
+type Target = { mesh: THREE.Object3D; label: string; action: () => void };
+const app = document.querySelector<HTMLDivElement>('#app')!;
+const loading = document.querySelector<HTMLDivElement>('#loading')!;
+const hud = document.querySelector<HTMLDivElement>('#hud')!;
+const startScreen = document.querySelector<HTMLDivElement>('#start-screen')!;
+const hint = document.querySelector<HTMLDivElement>('#hint')!;
+const message = document.querySelector<HTMLDivElement>('#message')!;
+const objective = document.querySelector<HTMLDivElement>('#objective')!;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x090b10);
+scene.fog = new THREE.FogExp2(0x090b10, 0.035);
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, .05, 100);
+camera.rotation.order = 'YXZ';
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+app.prepend(renderer.domElement);
+
+let world: RAPIER.World;
+let body: RAPIER.RigidBody;
+let collider: RAPIER.Collider;
+let controller: RAPIER.KinematicCharacterController;
+const clock = new THREE.Clock();
+const raycaster = new THREE.Raycaster();
+const keys = new Set<string>();
+const targets: Target[] = [];
+let yaw = 0, pitch = 0, started = false, hasKey = false, doorOpen = false, ammo = 9;
+let moveX = 0, moveY = 0, movePointer: number | null = null, lookPointer: number | null = null;
+let lastLookX = 0, lastLookY = 0, messageTime = 0;
+
+const mat = (color: number, roughness = .85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+function box(name: string, p: THREE.Vector3, s: THREE.Vector3, m: THREE.Material, solid = true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), m);
+  mesh.name = name; mesh.position.copy(p); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  if (solid) {
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(s.x / 2, s.y / 2, s.z / 2), rb);
+  }
+  return mesh;
+}
+function light(color: number, intensity: number, x: number, y: number, z: number, distance: number) {
+  const lamp = new THREE.PointLight(color, intensity, distance, 2);
+  lamp.position.set(x, y, z); scene.add(lamp);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color }));
+  bulb.position.copy(lamp.position); scene.add(bulb);
+}
+function say(text: string, ms = 2400) { message.textContent = text; messageTime = ms / 1000; }
+function addTarget(mesh: THREE.Object3D, label: string, action: () => void) { targets.push({ mesh, label, action }); }
+
+async function buildWorld() {
+  await RAPIER.init();
+  world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+  world.timestep = 1 / 60;
+  controller = world.createCharacterController(.06);
+  controller.setSlideEnabled(true);
+  controller.setMaxSlopeClimbAngle(Math.PI / 4);
+  controller.setMinSlopeSlideAngle(Math.PI / 3);
+  scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
+  const sun = new THREE.DirectionalLight(0x9baac0, 1.1);
+  sun.position.set(-5, 9, 4); scene.add(sun);
+
+  const floor = mat(0x42434a), wall = mat(0x68666a), dark = mat(0x24252c), wood = mat(0x493b30), metal = mat(0x30363d, .4, .6);
+  box('Classroom floor', new THREE.Vector3(0, -.2, -5), new THREE.Vector3(14, .4, 24), floor);
+  box('Ceiling', new THREE.Vector3(0, 4.1, -5), new THREE.Vector3(14, .3, 24), dark);
+  box('Back wall', new THREE.Vector3(0, 2, -17), new THREE.Vector3(14, 4.2, .35), wall);
+  box('Left wall', new THREE.Vector3(-7, 2, -5), new THREE.Vector3(.35, 4.2, 24), wall);
+  box('Right wall', new THREE.Vector3(7, 2, -5), new THREE.Vector3(.35, 4.2, 24), wall);
+  box('Front wall L', new THREE.Vector3(-4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
+  box('Front wall R', new THREE.Vector3(4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
+
+  const board = box('Chalkboard', new THREE.Vector3(0, 2.65, -16.7), new THREE.Vector3(5.6, 1.25, .08), mat(0x14221f), false);
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#172521'; ctx.fillRect(0, 0, 1024, 256);
+  ctx.fillStyle = '#d8d2bc'; ctx.font = 'bold 66px Georgia'; ctx.fillText('THE BODY REMEMBERS', 48, 112);
+  ctx.font = 'italic 40px Georgia'; ctx.fillText('even when the mind refuses.', 50, 182);
+  board.material = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) });
+
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+    const x = -4.5 + col * 3, z = 1 - row * 4;
+    box('Student desk', new THREE.Vector3(x, 1.05, z), new THREE.Vector3(1.7, .16, 1.05), wood);
+    for (const dx of [-.68, .68]) for (const dz of [-.38, .38])
+      box('Desk leg', new THREE.Vector3(x + dx, .52, z + dz), new THREE.Vector3(.08, 1, .08), metal);
+    box('Chair seat', new THREE.Vector3(x, .55, z + 1.15), new THREE.Vector3(.9, .12, .8), mat(0x343b43));
+  }
+  box('Teacher table', new THREE.Vector3(0, .85, -12.5), new THREE.Vector3(3.5, .18, 1.25), wood);
+  box('Teacher table support', new THREE.Vector3(0, .4, -12.5), new THREE.Vector3(3.2, .7, .12), metal);
+  for (const z of [3, -3, -9, -14]) {
+    const fixture = new THREE.Mesh(new THREE.BoxGeometry(2.5, .08, .25), new THREE.MeshBasicMaterial({ color: 0xc4d2d0 }));
+    fixture.position.set(0, 3.85, z); scene.add(fixture); light(0x9bb9bb, 3.6, 0, 3.55, z, 10);
+  }
+  light(0xa32d25, 2.8, -6.4, 2.8, 5.8, 8);
+
+  const door = box('Classroom door', new THREE.Vector3(0, 1.55, 6.77), new THREE.Vector3(1.7, 3.1, .16), mat(0x49372e), false);
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc2a15e, metalness: .8, roughness: .25 }));
+  handle.position.set(.58, 1.5, 6.65); scene.add(handle);
+  addTarget(door, 'E — OPEN CLASSROOM DOOR', () => {
+    if (!hasKey) { say('LOCKED. FIND THE BASEMENT KEY.'); return; }
+    if (!doorOpen) {
+      doorOpen = true; door.rotation.y = -.95; door.position.x = -.78; handle.position.set(-.25, 1.5, 6.55);
+      say('THE HALLWAY IS NOT WHERE IT SHOULD BE.', 3600);
+      objective.textContent = 'Enter the hallway.';
+    }
+  });
+
+  const key = new THREE.Mesh(new THREE.TorusGeometry(.16, .035, 8, 24), new THREE.MeshStandardMaterial({ color: 0xd0ad62, metalness: .8, roughness: .25 }));
+  key.rotation.x = Math.PI / 2; key.position.set(1.4, .22, -11.2); scene.add(key);
+  addTarget(key, 'E — TAKE THE BRASS KEY', () => {
+    if (key.visible) { key.visible = false; hasKey = true; say('A key. The label reads: BASEMENT.', 3000); objective.textContent = 'Unlock the classroom door.'; }
+  });
+
+  const sigil = new THREE.Mesh(new THREE.TorusGeometry(.34, .055, 10, 40), new THREE.MeshStandardMaterial({ color: 0xc6a24e, emissive: 0x3a2407 }));
+  sigil.position.set(5.9, 2.7, -16.72); scene.add(sigil);
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(new THREE.BoxGeometry(.06, .32, .05), mat(0xc6a24e));
+    ray.position.set(5.9 + Math.cos(i * Math.PI / 4) * .55, 2.7 + Math.sin(i * Math.PI / 4) * .55, -16.7);
+    ray.rotation.z = i * Math.PI / 4; scene.add(ray);
+  }
+
+  body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, .95, 5.2));
+  collider = world.createCollider(RAPIER.ColliderDesc.capsule(.48, .28).setFriction(0), body);
+  camera.position.set(0, 1.58, 5.2);
+  loading.style.opacity = '0'; setTimeout(() => loading.remove(), 900);
+}
+function nearestTarget(): Target | null {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  let best: Target | null = null, nearest = 2.6;
+  for (const target of targets) {
+    if (!target.mesh.visible) continue;
+    const hit = raycaster.ray.intersectBox(new THREE.Box3().setFromObject(target.mesh), new THREE.Vector3());
+    if (hit) { const d = camera.position.distanceTo(hit); if (d < nearest) { nearest = d; best = target; } }
+  }
+  return best;
+}
+function interact() { const target = nearestTarget(); target ? target.action() : say('NOTHING WITHIN REACH.', 900); }
+function shoot() {
+  if (!started) return;
+  if (ammo <= 0) { say('EMPTY. RELOAD WITH R.', 900); return; }
+  ammo--; document.querySelector('#ammo')!.textContent = ammo + ' / 36'; say('BANG', 180);
+  const flash = new THREE.PointLight(0xffc27a, 8, 4);
+  flash.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(.7));
+  scene.add(flash); setTimeout(() => scene.remove(flash), 55);
+}
+function setLook(dx: number, dy: number) {
+  yaw -= dx * .0022; pitch = THREE.MathUtils.clamp(pitch - dy * .0022, -1.35, 1.35);
+  camera.rotation.set(pitch, yaw, 0);
+}
+function move(dt: number) {
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  let x = moveX, z = -moveY;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) z++;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) z--;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) x++;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) x--;
+  const direction = right.multiplyScalar(x).add(forward.multiplyScalar(z));
+  if (direction.lengthSq() > 1) direction.normalize();
+  const speed = keys.has('ShiftLeft') ? 5.2 : 3.35;
+  controller.computeColliderMovement(collider, { x: direction.x * speed * dt, y: -7 * dt, z: direction.z * speed * dt });
+  const delta = controller.computedMovement(), p = body.translation();
+  const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
+  body.setNextKinematicTranslation(next);
+  camera.position.set(next.x, next.y + .63, next.z);
+}
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .05);
+  if (started) {
+    move(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
+    if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
+    world.step();
+  }
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('keydown', e => {
+  keys.add(e.code);
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyR') { ammo = 9; document.querySelector('#ammo')!.textContent = '9 / 36'; say('RELOADED', 700); }
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+renderer.domElement.addEventListener('click', () => {
+  if (started && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock?.();
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === renderer.domElement) setLook(e.movementX, e.movementY);
+});
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (started && matchMedia('(pointer:fine)').matches && document.pointerLockElement === renderer.domElement && e.button === 0) shoot();
+});
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+});
+document.querySelector<HTMLButtonElement>('#start-button')!.addEventListener('click', () => {
+  started = true; startScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  say('102°F. THE BELL RINGS. CLASS IS NOT OVER.', 4200);
+  if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock?.();
+});
+document.querySelector<HTMLButtonElement>('#fire-button')!.addEventListener('pointerdown', e => { e.preventDefault(); shoot(); });
+document.querySelector<HTMLButtonElement>('#use-button')!.addEventListener('pointerdown', e => { e.preventDefault(); interact(); });
+
+const moveZone = document.querySelector<HTMLDivElement>('#move-zone')!;
+const moveStick = document.querySelector<HTMLDivElement>('#move-stick')!;
+moveZone.addEventListener('pointerdown', e => { movePointer = e.pointerId; moveZone.setPointerCapture(e.pointerId); moveStickAt(e); });
+moveZone.addEventListener('pointermove', e => { if (e.pointerId === movePointer) moveStickAt(e); });
+function moveStickAt(e: PointerEvent) {
+  const r = moveZone.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+  const len = Math.min(38, Math.hypot(dx, dy)), a = Math.atan2(dy, dx), sx = Math.cos(a) * len, sy = Math.sin(a) * len;
+  moveStick.style.transform = 'translate(' + sx + 'px,' + sy + 'px)'; moveX = sx / 38; moveY = sy / 38;
+}
+function releaseMove(e: PointerEvent) {
+  if (e.pointerId !== movePointer) return;
+  movePointer = null; moveX = moveY = 0; moveStick.style.transform = 'translate(0,0)';
+}
+moveZone.addEventListener('pointerup', releaseMove); moveZone.addEventListener('pointercancel', releaseMove);
+const lookZone = document.querySelector<HTMLDivElement>('#look-zone')!;
+lookZone.addEventListener('pointerdown', e => { lookPointer = e.pointerId; lastLookX = e.clientX; lastLookY = e.clientY; lookZone.setPointerCapture(e.pointerId); });
+lookZone.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookPointer) return;
+  setLook(e.clientX - lastLookX, e.clientY - lastLookY); lastLookX = e.clientX; lastLookY = e.clientY;
+});
+function releaseLook(e: PointerEvent) { if (e.pointerId === lookPointer) lookPointer = null; }
+lookZone.addEventListener('pointerup', releaseLook); lookZone.addEventListener('pointercancel', releaseLook);
+
+await buildWorld();
+hud.classList.remove('hidden');
+startScreen.classList.remove('hidden');
+animate();
