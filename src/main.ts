@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import './style.css';
 
-let RAPIER: typeof import('@dimforge/rapier3d-compat').default;
+let rapier: typeof import('@dimforge/rapier3d-compat').default;
 
 type Target = { mesh: THREE.Object3D; label: string; action: () => void };
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -59,8 +60,8 @@ function box(name: string, p: THREE.Vector3, s: THREE.Vector3, m: THREE.Material
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), m);
   mesh.name = name; mesh.position.copy(p); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
   if (solid) {
-    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(s.x / 2, s.y / 2, s.z / 2), rb);
+    const rb = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z));
+    world.createCollider(rapier.ColliderDesc.cuboid(s.x / 2, s.y / 2, s.z / 2), rb);
   }
   return mesh;
 }
@@ -197,8 +198,8 @@ function createEnemy() {
   }
   enemyGroup.visible = false;
   scene.add(enemyGroup);
-  enemyBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(-4.6, .95, -14.3));
-  enemyCollider = world.createCollider(RAPIER.ColliderDesc.capsule(.55, .25).setFriction(0), enemyBody);
+  enemyBody = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(-4.6, .95, -14.3));
+  enemyCollider = world.createCollider(rapier.ColliderDesc.capsule(.55, .25).setFriction(0), enemyBody);
   enemyController = world.createCharacterController(.04);
   enemyController.setSlideEnabled(true);
   enemyController.setMaxSlopeClimbAngle(Math.PI / 4);
@@ -280,9 +281,9 @@ function updateEnemy(dt: number) {
 
 async function buildWorld() {
   const rapierModule = await import('@dimforge/rapier3d-compat');
-  RAPIER = rapierModule.default;
-  await RAPIER.init();
-  world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+  rapier = rapierModule.default;
+  await rapier.init();
+  world = new rapier.World({ x: 0, y: -18, z: 0 });
   world.timestep = 1 / 60;
   controller = world.createCharacterController(.06);
   controller.setSlideEnabled(true);
@@ -349,8 +350,8 @@ async function buildWorld() {
   light(0xa32d25, 2.8, -6.4, 2.8, 5.8, 8);
 
   const door = box('Classroom door', new THREE.Vector3(0, 1.55, 6.77), new THREE.Vector3(1.7, 3.1, .16), mat(0x49372e), false);
-  doorBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 1.55, 6.77));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(.85, 1.55, .08), doorBody);
+  doorBody = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1.55, 6.77));
+  world.createCollider(rapier.ColliderDesc.cuboid(.85, 1.55, .08), doorBody);
   const handle = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc2a15e, metalness: .8, roughness: .25 }));
   handle.position.set(.58, 1.5, 6.65); scene.add(handle);
   addTarget(door, 'E — OPEN CLASSROOM DOOR', () => {
@@ -378,8 +379,8 @@ async function buildWorld() {
     ray.rotation.z = i * Math.PI / 4; scene.add(ray);
   }
 
-  body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, .95, 5.2));
-  collider = world.createCollider(RAPIER.ColliderDesc.capsule(.48, .28).setFriction(0), body);
+  body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, .95, 5.2));
+  collider = world.createCollider(rapier.ColliderDesc.capsule(.48, .28).setFriction(0), body);
   camera.position.set(0, 1.58, 5.2);
   loading.style.opacity = '0'; setTimeout(() => loading.remove(), 900);
 }
