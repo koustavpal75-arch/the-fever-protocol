@@ -27,7 +27,7 @@ assert.match(ts, /function updateEnemy\(dt: number\)/, 'Enemy pursuit and attack
 assert.match(ts, /enemyState: 'dormant' \| 'idle' \| 'chase' \| 'attack' \| 'dead'/, 'Enemy animation states are defined');
 assert.match(ts, /enemyArms\.forEach/, 'Enemy attack and locomotion pose animation exists');
 assert.match(ts, /enemyLegs\.forEach/, 'Enemy gait animation exists');
-assert.match(ts, /function updateChapterProgress\(\)/, 'Hallway progression is implemented');
+assert.match(ts, /function updateChapterProgress\(dt: number\)/, 'Hallway progression is implemented');
 assert.match(ts, /function startAtmosphere\(\)/, 'Procedural ambient audio is created');
 assert.match(ts, /audioContext\.resume\(\)/, 'Audio starts or resumes after the start-button gesture');
 assert.match(ts, /function playHorrorCue\(/, 'Original synthesized horror cues are available');
