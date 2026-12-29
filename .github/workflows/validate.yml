@@ -1,4 +1,4 @@
-name: Validate prototype
+name: Validate prototype (development branch)
 
 on:
   push:
