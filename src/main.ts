@@ -34,6 +34,11 @@ const targets: Target[] = [];
 let viewmodel: THREE.Group;
 let recoil = 0;
 let shotCooldown = 0;
+let enemyGroup: THREE.Group;
+let enemyBody: RAPIER.RigidBody;
+let enemyCollider: RAPIER.Collider;
+let enemyController: RAPIER.KinematicCharacterController;
+let enemyAwake = false, enemyHealth = 80, enemyAttackCooldown = 0, playerHealth = 100, gameOver = false;
 let yaw = 0, pitch = 0, started = false, hasKey = false, doorOpen = false, ammo = 9, reserveAmmo = 36, reloading = false;
 let moveX = 0, moveY = 0, movePointer: number | null = null, lookPointer: number | null = null;
 let lastLookX = 0, lastLookY = 0, messageTime = 0;
@@ -85,6 +90,107 @@ function createViewmodel() {
 }
 function addTarget(mesh: THREE.Object3D, label: string, action: () => void) { targets.push({ mesh, label, action }); }
 
+function updatePlayerHealth() {
+  const health = document.querySelector<HTMLElement>('#player-health');
+  if (health) health.textContent = '♥ ' + playerHealth;
+}
+function updateEnemyHealth() {
+  const status = document.querySelector<HTMLElement>('#enemy-status');
+  const bar = document.querySelector<HTMLElement>('#enemy-healthbar');
+  if (status) status.classList.toggle('visible', enemyAwake && enemyHealth > 0);
+  if (bar) bar.style.width = Math.max(0, enemyHealth / 80 * 100) + '%';
+}
+function wakeEnemy() {
+  if (enemyAwake || enemyHealth <= 0) return;
+  enemyAwake = true;
+  updateEnemyHealth();
+  say('A SHAPE MOVES BETWEEN THE DESKS.', 3200);
+}
+function createEnemy() {
+  enemyGroup = new THREE.Group();
+  const flesh = new THREE.MeshStandardMaterial({ color: 0x282b30, roughness: .98 });
+  const bone = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: .9 });
+  const eye = new THREE.MeshStandardMaterial({ color: 0xe04b32, emissive: 0x9d160b, emissiveIntensity: 2.2 });
+  const part = (geometry: THREE.BufferGeometry, material: THREE.Material, p: THREE.Vector3, r = new THREE.Euler()) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(p); mesh.rotation.copy(r); mesh.castShadow = true; enemyGroup.add(mesh); return mesh;
+  };
+  part(new THREE.CapsuleGeometry(.27, .72, 5, 9), flesh, new THREE.Vector3(0, .05, 0), new THREE.Euler(.12, 0, -.08));
+  part(new THREE.SphereGeometry(.23, 12, 10), bone, new THREE.Vector3(0, .64, -.04));
+  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(-.095, .68, -.235));
+  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(.095, .68, -.235));
+  for (const side of [-1, 1]) {
+    part(new THREE.CapsuleGeometry(.085, .62, 4, 7), flesh, new THREE.Vector3(side * .32, -.12, -.02), new THREE.Euler(0, 0, side * -.28));
+    part(new THREE.CapsuleGeometry(.075, .48, 4, 7), bone, new THREE.Vector3(side * .19, -.67, -.05), new THREE.Euler(0, 0, side * .08));
+  }
+  enemyGroup.visible = false;
+  scene.add(enemyGroup);
+  enemyBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(-4.6, .95, -14.3));
+  enemyCollider = world.createCollider(RAPIER.ColliderDesc.capsule(.55, .25).setFriction(0), enemyBody);
+  enemyController = world.createCharacterController(.04);
+  enemyController.setSlideEnabled(true);
+  enemyController.setMaxSlopeClimbAngle(Math.PI / 4);
+  enemyController.setMinSlopeSlideAngle(Math.PI / 3);
+  enemyGroup.position.set(-4.6, .95, -14.3);
+}
+function damageEnemy(amount: number) {
+  if (enemyHealth <= 0) return;
+  wakeEnemy();
+  enemyHealth = Math.max(0, enemyHealth - amount);
+  enemyGroup.traverse(object => {
+    if (object instanceof THREE.Mesh) {
+      const material = object.material;
+      if (material instanceof THREE.MeshStandardMaterial) {
+        material.emissive.setHex(0x66140c);
+        material.emissiveIntensity = .8;
+        setTimeout(() => { material.emissive.setHex(0x000000); material.emissiveIntensity = 1; }, 110);
+      }
+    }
+  });
+  updateEnemyHealth();
+  if (enemyHealth <= 0) {
+    enemyAwake = false;
+    enemyGroup.visible = false;
+    say('IT STOPS MOVING. FOR NOW.', 2800);
+    objective.textContent = 'Reach the classroom door.';
+  } else {
+    say('HIT — ' + enemyHealth + ' REMAINING', 650);
+  }
+}
+function damagePlayer(amount: number) {
+  if (gameOver) return;
+  playerHealth = Math.max(0, playerHealth - amount);
+  updatePlayerHealth();
+  say('IT TOUCHED YOU.', 750);
+  if (playerHealth <= 0) {
+    gameOver = true; started = false;
+    document.querySelector<HTMLElement>('#death-screen')?.classList.remove('hidden');
+    document.exitPointerLock?.();
+  }
+}
+function updateEnemy(dt: number) {
+  if (!enemyAwake || enemyHealth <= 0 || gameOver) return;
+  const p = enemyBody.translation();
+  const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
+  const distance = Math.hypot(dx, dz);
+  enemyAttackCooldown = Math.max(0, enemyAttackCooldown - dt);
+  if (distance > 1.42) {
+    const speed = 1.38;
+    enemyController.computeColliderMovement(enemyCollider, {
+      x: dx / Math.max(distance, .001) * speed * dt, y: -7 * dt,
+      z: dz / Math.max(distance, .001) * speed * dt
+    });
+    const delta = enemyController.computedMovement();
+    const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
+    enemyBody.setNextKinematicTranslation(next);
+    enemyGroup.position.set(next.x, next.y, next.z);
+  } else if (enemyAttackCooldown <= 0) {
+    enemyAttackCooldown = 1.15;
+    damagePlayer(12);
+  }
+  enemyGroup.lookAt(camera.position.x, enemyGroup.position.y + .25, camera.position.z);
+}
+
 async function buildWorld() {
   await RAPIER.init();
   world = new RAPIER.World({ x: 0, y: -18, z: 0 });
@@ -95,6 +201,7 @@ async function buildWorld() {
   controller.setMinSlopeSlideAngle(Math.PI / 3);
   scene.add(camera);
   createViewmodel();
+  createEnemy();
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
   const sun = new THREE.DirectionalLight(0x9baac0, 1.1);
   sun.position.set(-5, 9, 4); scene.add(sun);
@@ -146,7 +253,7 @@ async function buildWorld() {
   const key = new THREE.Mesh(new THREE.TorusGeometry(.16, .035, 8, 24), new THREE.MeshStandardMaterial({ color: 0xd0ad62, metalness: .8, roughness: .25 }));
   key.rotation.x = Math.PI / 2; key.position.set(1.4, .22, -11.2); scene.add(key);
   addTarget(key, 'E — TAKE THE BRASS KEY', () => {
-    if (key.visible) { key.visible = false; hasKey = true; say('A key. The label reads: BASEMENT.', 3000); objective.textContent = 'Unlock the classroom door.'; }
+    if (key.visible) { key.visible = false; hasKey = true; say('A key. The label reads: BASEMENT.', 3000); objective.textContent = 'Unlock the classroom door. Something is following you.'; wakeEnemy(); }
   });
 
   const sigil = new THREE.Mesh(new THREE.TorusGeometry(.34, .055, 10, 40), new THREE.MeshStandardMaterial({ color: 0xc6a24e, emissive: 0x3a2407 }));
@@ -175,23 +282,27 @@ function nearestTarget(): Target | null {
 function interact() { const target = nearestTarget(); target ? target.action() : say('NOTHING WITHIN REACH.', 900); }
 function updateAmmo() { document.querySelector('#ammo')!.textContent = ammo + ' / ' + reserveAmmo; }
 function shoot() {
-  if (!started || reloading || shotCooldown > 0) return;
+  if (!started || gameOver || reloading || shotCooldown > 0) return;
   if (ammo <= 0) { say('EMPTY. RELOAD WITH R.', 900); return; }
   ammo--; updateAmmo(); shotCooldown = .24; recoil = Math.min(recoil + .11, .2); say('BANG', 180);
   const flash = new THREE.PointLight(0xffc27a, 8, 4);
   flash.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(.7));
   scene.add(flash); setTimeout(() => scene.remove(flash), 55);
-  // Hitscan is deliberately limited to a visible impact flash until enemy health is implemented.
+  // The nearest visible scene intersection decides whether the shot hits the creature or scenery.
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hit = raycaster.intersectObjects(scene.children, true).find(h => h.object !== viewmodel && !viewmodel.children.includes(h.object));
+  const hits = raycaster.intersectObjects(scene.children, true);
+  const hit = hits.find(h => !viewmodel.children.includes(h.object) && h.object !== viewmodel);
   if (hit && hit.distance < 35) {
+    let object: THREE.Object3D | null = hit.object;
+    while (object && object !== enemyGroup) object = object.parent;
+    if (object === enemyGroup && enemyAwake) damageEnemy(25);
     const mark = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 6), new THREE.MeshBasicMaterial({ color: 0xd8a76b }));
     mark.position.copy(hit.point); mark.quaternion.copy(camera.quaternion); scene.add(mark);
     setTimeout(() => { scene.remove(mark); mark.geometry.dispose(); (mark.material as THREE.Material).dispose(); }, 1800);
   }
 }
 function reload() {
-  if (!started || reloading || ammo === 9 || reserveAmmo <= 0) return;
+  if (!started || gameOver || reloading || ammo === 9 || reserveAmmo <= 0) return;
   reloading = true; say('RELOADING…', 1400);
   setTimeout(() => {
     const needed = 9 - ammo, loaded = Math.min(needed, reserveAmmo);
@@ -222,8 +333,8 @@ function move(dt: number) {
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05);
-  if (started) {
-    move(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
+  if (started && !gameOver) {
+    move(dt); updateEnemy(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
     shotCooldown = Math.max(0, shotCooldown - dt);
     recoil = THREE.MathUtils.damp(recoil, 0, 13, dt);
     const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
@@ -233,6 +344,7 @@ function animate() {
     viewmodel.rotation.x = -.04 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
+    if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); }
   }
   renderer.render(scene, camera);
 }
