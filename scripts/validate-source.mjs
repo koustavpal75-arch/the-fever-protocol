@@ -28,6 +28,8 @@ assert.match(ts, /enemyState: 'dormant' \| 'idle' \| 'chase' \| 'attack' \| 'dea
 assert.match(ts, /enemyArms\.forEach/, 'Enemy attack and locomotion pose animation exists');
 assert.match(ts, /enemyLegs\.forEach/, 'Enemy gait animation exists');
 assert.match(ts, /function updateChapterProgress\(\)/, 'Hallway progression is implemented');
+assert.match(ts, /doorBody = world\.createRigidBody/, 'Locked classroom door blocks player movement');
+assert.match(ts, /world\.removeRigidBody\(doorBody\)/, 'Opening the door removes its physics blocker');
 assert.match(ts, /Hallway floor/, 'Connected hallway geometry exists');
 assert.match(ts, /enemyGroup\.visible = true/, 'Waking the encounter reveals the enemy');
 assert.match(ts, /function damageEnemy\(amount: number\)/, 'Enemy health and damage are implemented');
