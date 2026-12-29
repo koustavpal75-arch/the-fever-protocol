@@ -48,6 +48,10 @@ let enemyAwake = false, enemyHealth = 80, enemyAttackCooldown = 0, playerHealth 
 let yaw = 0, pitch = 0, started = false, hasKey = false, doorOpen = false, ammo = 9, reserveAmmo = 36, reloading = false;
 let moveX = 0, moveY = 0, movePointer: number | null = null, lookPointer: number | null = null;
 let lastLookX = 0, lastLookY = 0, messageTime = 0;
+let audioContext: AudioContext | null = null, audioMaster: GainNode | null = null;
+let hallwayLights: THREE.PointLight[] = [], hallwayBulbs: THREE.Mesh[] = [];
+let hallwayBeat = 0, hallwayFlicker = 0, hallwayShadowTimer = 0;
+let hallwayShadow: THREE.Group | null = null;
 
 const mat = (color: number, roughness = .85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 function box(name: string, p: THREE.Vector3, s: THREE.Vector3, m: THREE.Material, solid = true) {
@@ -66,6 +70,63 @@ function light(color: number, intensity: number, x: number, y: number, z: number
   bulb.position.copy(lamp.position); scene.add(bulb);
 }
 function say(text: string, ms = 2400) { message.textContent = text; messageTime = ms / 1000; }
+function startAtmosphere() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext;
+    audioContext = new AudioContextClass();
+    audioMaster = audioContext.createGain();
+    audioMaster.gain.value = .16;
+    audioMaster.connect(audioContext.destination);
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 170;
+    filter.connect(audioMaster);
+    for (const [frequency, volume] of [[43, .24], [57.3, .12], [86, .035]] as const) {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sawtooth'; oscillator.frequency.value = frequency;
+      gain.gain.value = volume; oscillator.connect(gain); gain.connect(filter); oscillator.start();
+    }
+  }
+  if (audioContext.state === 'suspended') void audioContext.resume();
+}
+function playHorrorCue(frequency = 72, duration = 1.1) {
+  if (!audioContext || audioContext.state !== 'running' || !audioMaster) return;
+  const now = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
+  oscillator.type = 'triangle'; oscillator.frequency.setValueAtTime(frequency, now);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(24, frequency * .48), now + duration);
+  gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.22, now + .06);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  oscillator.connect(gain); gain.connect(audioMaster); oscillator.start(now); oscillator.stop(now + duration + .03);
+}
+function updateHallwayHorror(dt: number) {
+  if (!chapterTransitioned || chapterComplete) return;
+  const z = camera.position.z;
+  if (hallwayBeat === 0 && z > 12.5) {
+    hallwayBeat = 1; hallwayFlicker = 2.8; hallwayShadowTimer = 1.55;
+    if (hallwayShadow) hallwayShadow.visible = true;
+    playHorrorCue(58, 1.8);
+    say('THE LIGHTS CUT OUT. SOMETHING IS WAITING AHEAD.', 3200);
+  }
+  if (hallwayBeat === 1 && z > 20.5) {
+    hallwayBeat = 2; hallwayFlicker = 3.6; hallwayShadowTimer = 1.05;
+    if (hallwayShadow) hallwayShadow.visible = true;
+    playHorrorCue(92, 1.25);
+    say('YOU HEAR FOOTSTEPS BEHIND YOU.', 3000);
+  }
+  if (hallwayFlicker > 0) {
+    hallwayFlicker = Math.max(0, hallwayFlicker - dt);
+    const pulse = Math.random() > .42 ? .12 : 1.0;
+    hallwayLights.forEach((lamp, i) => { lamp.intensity = i === 1 ? .35 * pulse : .9 * pulse; });
+    hallwayBulbs.forEach((bulb, i) => { (bulb.material as THREE.MeshBasicMaterial).color.setHex(pulse < .2 ? 0x260c0a : (i === 1 ? 0xb12e25 : 0x9da7a8)); });
+  } else if (hallwayLights.length) {
+    hallwayLights.forEach((lamp, i) => { lamp.intensity = i === 1 ? 2.4 : 1.35; });
+  }
+  if (hallwayShadowTimer > 0) {
+    hallwayShadowTimer = Math.max(0, hallwayShadowTimer - dt);
+    if (hallwayShadowTimer === 0 && hallwayShadow) hallwayShadow.visible = false;
+  }
+}
 function createViewmodel() {
   viewmodel = new THREE.Group();
   viewmodel.position.set(.34, -.31, -.58);
@@ -245,12 +306,21 @@ async function buildWorld() {
   box('Hallway left wall', new THREE.Vector3(-2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
   box('Hallway right wall', new THREE.Vector3(2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
   box('Hallway end wall', new THREE.Vector3(0, 2, 32), new THREE.Vector3(5.2, 4.2, .3), wall);
+  hallwayLights = []; hallwayBulbs = [];
   for (const z of [10, 16, 22, 28]) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .18), new THREE.MeshBasicMaterial({ color: z === 16 ? 0xb12e25 : 0x9da7a8 }));
     strip.position.set(0, 3.82, z); scene.add(strip);
-    light(z === 16 ? 0xd43b2f : 0x8fa6ad, z === 16 ? 2.4 : 1.35, 0, 3.5, z, 8);
+    const corridorLamp = new THREE.PointLight(z === 16 ? 0xd43b2f : 0x8fa6ad, z === 16 ? 2.4 : 1.35, 8, 2);
+    corridorLamp.position.set(0, 3.5, z); scene.add(corridorLamp); hallwayLights.push(corridorLamp);
+    hallwayBulbs.push(strip);
   }
   box('Stairwell marker', new THREE.Vector3(0, 2.65, 31.78), new THREE.Vector3(2.1, .65, .08), mat(0x171d1d), false);
+  hallwayShadow = new THREE.Group();
+  const shadowBody = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.25, 4, 7), new THREE.MeshBasicMaterial({ color: 0x030405 }));
+  shadowBody.position.y = 1.05; hallwayShadow.add(shadowBody);
+  const shadowEyes = new THREE.Mesh(new THREE.BoxGeometry(.19, .035, .025), new THREE.MeshBasicMaterial({ color: 0x7c241b }));
+  shadowEyes.position.set(0, 1.55, .22); hallwayShadow.add(shadowEyes);
+  hallwayShadow.position.set(0, .05, 28.4); hallwayShadow.visible = false; scene.add(hallwayShadow);
 
   const board = box('Chalkboard', new THREE.Vector3(0, 2.65, -16.7), new THREE.Vector3(5.6, 1.25, .08), mat(0x14221f), false);
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
@@ -377,6 +447,7 @@ function updateChapterProgress() {
     objective.textContent = 'Follow the emergency lights to the stairwell.';
     say('THE HALLWAY STRETCHES FAR BEYOND THE SCHOOL.', 3600);
   }
+  updateHallwayHorror(Math.min(clock.getDelta(), .05));
   if (chapterTransitioned && !chapterComplete && camera.position.z > 29.8) {
     chapterComplete = true; started = false;
     document.querySelector<HTMLElement>('#chapter-complete')?.classList.remove('hidden');
@@ -422,7 +493,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 });
 document.querySelector<HTMLButtonElement>('#start-button')!.addEventListener('click', () => {
-  started = true; startScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  started = true; startAtmosphere(); startScreen.classList.add('hidden'); hud.classList.remove('hidden');
   say('102°F. THE BELL RINGS. CLASS IS NOT OVER.', 4200);
   if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock?.();
 });
