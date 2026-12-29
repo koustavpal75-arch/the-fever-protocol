@@ -35,6 +35,11 @@ let viewmodel: THREE.Group;
 let recoil = 0;
 let shotCooldown = 0;
 let enemyGroup: THREE.Group;
+let enemyVisual: THREE.Group;
+let enemyArms: THREE.Object3D[] = [], enemyLegs: THREE.Object3D[] = [];
+let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
+let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0;
+let chapterTransitioned = false, chapterComplete = false;
 let enemyBody: RAPIER.RigidBody;
 let enemyCollider: RAPIER.Collider;
 let enemyController: RAPIER.KinematicCharacterController;
@@ -103,6 +108,7 @@ function updateEnemyHealth() {
 function wakeEnemy() {
   if (enemyAwake || enemyHealth <= 0) return;
   enemyAwake = true;
+  enemyState = 'chase';
   enemyGroup.visible = true;
   updateEnemyHealth();
   say('A SHAPE MOVES BETWEEN THE DESKS.', 3200);
@@ -112,17 +118,19 @@ function createEnemy() {
   const flesh = new THREE.MeshStandardMaterial({ color: 0x282b30, roughness: .98 });
   const bone = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: .9 });
   const eye = new THREE.MeshStandardMaterial({ color: 0xe04b32, emissive: 0x9d160b, emissiveIntensity: 2.2 });
+  enemyVisual = new THREE.Group(); enemyGroup.add(enemyVisual);
   const part = (geometry: THREE.BufferGeometry, material: THREE.Material, p: THREE.Vector3, r = new THREE.Euler()) => {
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.copy(p); mesh.rotation.copy(r); mesh.castShadow = true; enemyGroup.add(mesh); return mesh;
+    mesh.position.copy(p); mesh.rotation.copy(r); mesh.castShadow = true; enemyVisual.add(mesh); return mesh;
   };
   part(new THREE.CapsuleGeometry(.27, .72, 5, 9), flesh, new THREE.Vector3(0, .05, 0), new THREE.Euler(.12, 0, -.08));
   part(new THREE.SphereGeometry(.23, 12, 10), bone, new THREE.Vector3(0, .64, -.04));
   part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(-.095, .68, -.235));
   part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(.095, .68, -.235));
+  enemyArms = []; enemyLegs = [];
   for (const side of [-1, 1]) {
-    part(new THREE.CapsuleGeometry(.085, .62, 4, 7), flesh, new THREE.Vector3(side * .32, -.12, -.02), new THREE.Euler(0, 0, side * -.28));
-    part(new THREE.CapsuleGeometry(.075, .48, 4, 7), bone, new THREE.Vector3(side * .19, -.67, -.05), new THREE.Euler(0, 0, side * .08));
+    enemyArms.push(part(new THREE.CapsuleGeometry(.085, .62, 4, 7), flesh, new THREE.Vector3(side * .32, -.12, -.02), new THREE.Euler(0, 0, side * -.28)));
+    enemyLegs.push(part(new THREE.CapsuleGeometry(.075, .48, 4, 7), bone, new THREE.Vector3(side * .19, -.67, -.05), new THREE.Euler(0, 0, side * .08)));
   }
   enemyGroup.visible = false;
   scene.add(enemyGroup);
@@ -151,7 +159,7 @@ function damageEnemy(amount: number) {
   updateEnemyHealth();
   if (enemyHealth <= 0) {
     enemyAwake = false;
-    enemyGroup.visible = false;
+    enemyState = 'dead'; enemyDeathTimer = .72;
     say('IT STOPS MOVING. FOR NOW.', 2800);
     objective.textContent = 'Reach the classroom door.';
   } else {
@@ -170,12 +178,21 @@ function damagePlayer(amount: number) {
   }
 }
 function updateEnemy(dt: number) {
+  enemyAnimTime += dt;
+  if (enemyState === 'dead') {
+    enemyDeathTimer = Math.max(0, enemyDeathTimer - dt);
+    enemyVisual.scale.setScalar(Math.max(.02, enemyDeathTimer / .72));
+    if (enemyDeathTimer <= 0) { enemyGroup.visible = false; enemyState = 'dormant'; }
+    return;
+  }
   if (!enemyAwake || enemyHealth <= 0 || gameOver) return;
   const p = enemyBody.translation();
   const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
   const distance = Math.hypot(dx, dz);
   enemyAttackCooldown = Math.max(0, enemyAttackCooldown - dt);
+  enemyAttackAnim = Math.max(0, enemyAttackAnim - dt);
   if (distance > 1.42) {
+    enemyState = 'chase';
     const speed = 1.38;
     enemyController.computeColliderMovement(enemyCollider, {
       x: dx / Math.max(distance, .001) * speed * dt, y: -7 * dt,
@@ -186,9 +203,15 @@ function updateEnemy(dt: number) {
     enemyBody.setNextKinematicTranslation(next);
     enemyGroup.position.set(next.x, next.y, next.z);
   } else if (enemyAttackCooldown <= 0) {
-    enemyAttackCooldown = 1.15;
+    enemyAttackCooldown = 1.15; enemyAttackAnim = .34; enemyState = 'attack';
     damagePlayer(12);
   }
+  if (enemyAttackAnim <= 0 && distance <= 1.42) enemyState = 'idle';
+  const gait = enemyState === 'chase' ? Math.sin(enemyAnimTime * 10) : Math.sin(enemyAnimTime * 2.2) * .12;
+  enemyArms.forEach((arm, i) => { arm.rotation.x = enemyState === 'attack' ? -.95 : gait * (i === 0 ? 1 : -1) * .55; arm.rotation.z = (i === 0 ? -.28 : .28) + (enemyState === 'attack' ? (i === 0 ? -.45 : .45) : 0); });
+  enemyLegs.forEach((leg, i) => { leg.rotation.x = enemyState === 'chase' ? gait * (i === 0 ? -1 : 1) * .5 : 0; });
+  enemyVisual.rotation.z = enemyState === 'attack' ? -.08 : Math.sin(enemyAnimTime * 2.5) * .025;
+  enemyVisual.scale.y = enemyState === 'attack' ? .9 : 1;
   enemyGroup.lookAt(camera.position.x, enemyGroup.position.y + .25, camera.position.z);
 }
 
@@ -215,6 +238,18 @@ async function buildWorld() {
   box('Right wall', new THREE.Vector3(7, 2, -5), new THREE.Vector3(.35, 4.2, 24), wall);
   box('Front wall L', new THREE.Vector3(-4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
   box('Front wall R', new THREE.Vector3(4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
+  // Connected school corridor beyond the classroom threshold.
+  box('Hallway floor', new THREE.Vector3(0, -.2, 19), new THREE.Vector3(5.2, .4, 26), mat(0x34343b));
+  box('Hallway ceiling', new THREE.Vector3(0, 4.1, 19), new THREE.Vector3(5.2, .3, 26), dark);
+  box('Hallway left wall', new THREE.Vector3(-2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
+  box('Hallway right wall', new THREE.Vector3(2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
+  box('Hallway end wall', new THREE.Vector3(0, 2, 32), new THREE.Vector3(5.2, 4.2, .3), wall);
+  for (const z of [10, 16, 22, 28]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .18), new THREE.MeshBasicMaterial({ color: z === 16 ? 0xb12e25 : 0x9da7a8 }));
+    strip.position.set(0, 3.82, z); scene.add(strip);
+    light(z === 16 ? 0xd43b2f : 0x8fa6ad, z === 16 ? 2.4 : 1.35, 0, 3.5, z, 8);
+  }
+  box('Stairwell marker', new THREE.Vector3(0, 2.65, 31.78), new THREE.Vector3(2.1, .65, .08), mat(0x171d1d), false);
 
   const board = box('Chalkboard', new THREE.Vector3(0, 2.65, -16.7), new THREE.Vector3(5.6, 1.25, .08), mat(0x14221f), false);
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
@@ -331,11 +366,23 @@ function move(dt: number) {
   body.setNextKinematicTranslation(next);
   camera.position.set(next.x, next.y + .63, next.z);
 }
+function updateChapterProgress() {
+  if (doorOpen && !chapterTransitioned && camera.position.z > 9.2) {
+    chapterTransitioned = true;
+    objective.textContent = 'Follow the emergency lights to the stairwell.';
+    say('THE HALLWAY STRETCHES FAR BEYOND THE SCHOOL.', 3600);
+  }
+  if (chapterTransitioned && !chapterComplete && camera.position.z > 29.8) {
+    chapterComplete = true; started = false;
+    document.querySelector<HTMLElement>('#chapter-complete')?.classList.remove('hidden');
+    document.exitPointerLock?.();
+  }
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05);
   if (started && !gameOver) {
-    move(dt); updateEnemy(dt); const target = nearestTarget(); hint.textContent = target?.label ?? '';
+    move(dt); updateEnemy(dt); updateChapterProgress(); const target = nearestTarget(); hint.textContent = target?.label ?? '';
     shotCooldown = Math.max(0, shotCooldown - dt);
     recoil = THREE.MathUtils.damp(recoil, 0, 13, dt);
     const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
