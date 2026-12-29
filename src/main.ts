@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import RAPIER from '@dimforge/rapier3d-compat';
 import './style.css';
+
+let RAPIER: typeof import('@dimforge/rapier3d-compat').default;
 
 type Target = { mesh: THREE.Object3D; label: string; action: () => void };
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -278,6 +279,8 @@ function updateEnemy(dt: number) {
 }
 
 async function buildWorld() {
+  const rapierModule = await import('@dimforge/rapier3d-compat');
+  RAPIER = rapierModule.default;
   await RAPIER.init();
   world = new RAPIER.World({ x: 0, y: -18, z: 0 });
   world.timestep = 1 / 60;
@@ -492,8 +495,36 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 });
-document.querySelector<HTMLButtonElement>('#start-button')!.addEventListener('click', () => {
-  started = true; startAtmosphere(); startScreen.classList.add('hidden'); hud.classList.remove('hidden');
+let worldLoading = false;
+let gameLoopStarted = false;
+document.querySelector<HTMLButtonElement>('#start-button')!.addEventListener('click', async () => {
+  if (worldLoading) return;
+  const startButton = document.querySelector<HTMLButtonElement>('#start-button')!;
+  if (!gameLoopStarted) {
+    worldLoading = true;
+    startButton.disabled = true;
+    startButton.textContent = 'RECONSTRUCTING…';
+    loading.classList.remove('hidden');
+    try {
+      await buildWorld();
+      loading.classList.add('hidden');
+      animate();
+      gameLoopStarted = true;
+    } catch (error) {
+      console.error('Failed to initialise the game:', error);
+      loading.innerHTML = '<strong>LOAD ERROR</strong><p>THE DREAM COULD NOT BE RECONSTRUCTED. RELOAD TO TRY AGAIN.</p>';
+      loading.classList.remove('hidden');
+      startButton.disabled = false;
+      startButton.textContent = 'RETRY';
+      worldLoading = false;
+      return;
+    }
+    worldLoading = false;
+  }
+  started = true;
+  startAtmosphere();
+  startScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
   say('102°F. THE BELL RINGS. CLASS IS NOT OVER.', 4200);
   if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock?.();
 });
@@ -524,14 +555,7 @@ lookZone.addEventListener('pointermove', e => {
 function releaseLook(e: PointerEvent) { if (e.pointerId === lookPointer) lookPointer = null; }
 lookZone.addEventListener('pointerup', releaseLook); lookZone.addEventListener('pointercancel', releaseLook);
 
-void (async () => {
-  try {
-    await buildWorld();
-    hud.classList.remove('hidden');
-    startScreen.classList.remove('hidden');
-    animate();
-  } catch (error) {
-    console.error('Failed to initialise the game:', error);
-    loading.innerHTML = '<strong>LOAD ERROR</strong><p>THE DREAM COULD NOT BE RECONSTRUCTED. RELOAD TO TRY AGAIN.</p>';
-  }
-})();
+// Keep the title screen lightweight; physics and the game world load only after the player's start gesture.
+loading.classList.add('hidden');
+hud.classList.remove('hidden');
+startScreen.classList.remove('hidden');
