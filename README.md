@@ -58,3 +58,5 @@ The preview is a work-in-progress prototype, not the complete game.
 The classroom-to-hallway prologue now includes a procedural ambient drone, two scripted suspense beats, emergency-light flicker, and a distant silhouette. The audio is synthesized in-browser and begins after the player's start gesture. The build separates Three.js and Rapier into vendor chunks for browser caching.
 
 Automated source validation and the production TypeScript/Vite build have passed on the current development branch. The browser preview deployment still depends on GitHub Pages being enabled for the repository.
+
+The title screen now loads before the physics engine. Rapier is downloaded only after the player taps **ENTER THE DREAM**, reducing the initial page payload on mobile connections.
