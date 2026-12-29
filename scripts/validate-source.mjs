@@ -22,6 +22,15 @@ assert.match(ts, /createViewmodel/, 'Camera-attached weapon viewmodel is created
 assert.match(ts, /function reload\(\)/, 'Timed reload logic exists');
 assert.match(ts, /shotCooldown/, 'Weapon fire rate is limited');
 assert.match(ts, /reserveAmmo/, 'Reserve ammunition is tracked');
+assert.match(ts, /function createEnemy\(\)/, 'Enemy encounter is created');
+assert.match(ts, /function updateEnemy\(dt: number\)/, 'Enemy pursuit and attack update exists');
+assert.match(ts, /function damageEnemy\(amount: number\)/, 'Enemy health and damage are implemented');
+assert.match(ts, /function damagePlayer\(amount: number\)/, 'Player health and damage are implemented');
+assert.match(ts, /enemyController\.computeColliderMovement/, 'Enemy movement uses obstacle-aware controller');
+assert.match(ts, /raycaster\.intersectObjects\(scene\.children, true\)/, 'Combat uses scene raycasting');
+assert.match(html, /id="enemy-healthbar"/, 'Enemy health feedback exists');
+assert.match(html, /id="player-health"/, 'Player health HUD exists');
+assert.match(html, /id="death-screen"/, 'Defeat and retry screen exists');
 assert.match(html, /id="reload-button"/, 'Touch reload control exists');
 assert.match(css, /@media\(pointer:coarse\)/, 'Touch layout styling exists');
 assert.ok(existsSync(new URL('../tsconfig.json', import.meta.url)), 'TypeScript config exists');
