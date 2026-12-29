@@ -40,6 +40,7 @@ let enemyArms: THREE.Object3D[] = [], enemyLegs: THREE.Object3D[] = [];
 let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
 let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0;
 let chapterTransitioned = false, chapterComplete = false;
+let doorBody: RAPIER.RigidBody | null = null;
 let enemyBody: RAPIER.RigidBody;
 let enemyCollider: RAPIER.Collider;
 let enemyController: RAPIER.KinematicCharacterController;
@@ -125,8 +126,8 @@ function createEnemy() {
   };
   part(new THREE.CapsuleGeometry(.27, .72, 5, 9), flesh, new THREE.Vector3(0, .05, 0), new THREE.Euler(.12, 0, -.08));
   part(new THREE.SphereGeometry(.23, 12, 10), bone, new THREE.Vector3(0, .64, -.04));
-  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(-.095, .68, -.235));
-  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(.095, .68, -.235));
+  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(-.095, .68, .235));
+  part(new THREE.SphereGeometry(.055, 8, 8), eye, new THREE.Vector3(.095, .68, .235));
   enemyArms = []; enemyLegs = [];
   for (const side of [-1, 1]) {
     enemyArms.push(part(new THREE.CapsuleGeometry(.085, .62, 4, 7), flesh, new THREE.Vector3(side * .32, -.12, -.02), new THREE.Euler(0, 0, side * -.28)));
@@ -275,12 +276,16 @@ async function buildWorld() {
   light(0xa32d25, 2.8, -6.4, 2.8, 5.8, 8);
 
   const door = box('Classroom door', new THREE.Vector3(0, 1.55, 6.77), new THREE.Vector3(1.7, 3.1, .16), mat(0x49372e), false);
+  doorBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 1.55, 6.77));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(.85, 1.55, .08), doorBody);
   const handle = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc2a15e, metalness: .8, roughness: .25 }));
   handle.position.set(.58, 1.5, 6.65); scene.add(handle);
   addTarget(door, 'E — OPEN CLASSROOM DOOR', () => {
     if (!hasKey) { say('LOCKED. FIND THE BASEMENT KEY.'); return; }
     if (!doorOpen) {
-      doorOpen = true; door.rotation.y = -.95; door.position.x = -.78; handle.position.set(-.25, 1.5, 6.55);
+      doorOpen = true;
+      if (doorBody) { world.removeRigidBody(doorBody); doorBody = null; }
+      door.rotation.y = -.95; door.position.x = -.78; handle.position.set(-.25, 1.5, 6.55);
       say('THE HALLWAY IS NOT WHERE IT SHOULD BE.', 3600);
       objective.textContent = 'Enter the hallway.';
     }
