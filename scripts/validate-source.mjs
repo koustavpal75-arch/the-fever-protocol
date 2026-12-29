@@ -28,6 +28,13 @@ assert.match(ts, /enemyState: 'dormant' \| 'idle' \| 'chase' \| 'attack' \| 'dea
 assert.match(ts, /enemyArms\.forEach/, 'Enemy attack and locomotion pose animation exists');
 assert.match(ts, /enemyLegs\.forEach/, 'Enemy gait animation exists');
 assert.match(ts, /function updateChapterProgress\(\)/, 'Hallway progression is implemented');
+assert.match(ts, /function startAtmosphere\(\)/, 'Procedural ambient audio is created');
+assert.match(ts, /audioContext\.resume\(\)/, 'Audio starts or resumes after the start-button gesture');
+assert.match(ts, /function playHorrorCue\(/, 'Original synthesized horror cues are available');
+assert.match(ts, /function updateHallwayHorror\(dt: number\)/, 'Scripted hallway suspense events update');
+assert.match(ts, /hallwayFlicker/, 'Emergency lighting flicker is time controlled');
+assert.match(ts, /hallwayShadow\.visible = true/, 'Distant hallway silhouette event is implemented');
+assert.match(ts, /YOU HEAR FOOTSTEPS BEHIND YOU/, 'Second suspense beat is scripted');
 assert.match(ts, /doorBody = world\.createRigidBody/, 'Locked classroom door blocks player movement');
 assert.match(ts, /world\.removeRigidBody\(doorBody\)/, 'Opening the door removes its physics blocker');
 assert.match(ts, /Hallway floor/, 'Connected hallway geometry exists');
