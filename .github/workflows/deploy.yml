@@ -32,6 +32,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Prepare licensed gloved FPS arms for build
+        run: python scripts/prepare_free_arms.py
       - name: Validate source
         run: npm run validate:source
       - name: Build for GitHub Pages
