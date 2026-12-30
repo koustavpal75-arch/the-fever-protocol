@@ -82,6 +82,21 @@ jobs:
                   print(match[:600])
           PY
 
+      - name: Probe public download for BLACKSITE FPS arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in "https://itch.io/game/download/22065512" "https://fatbiscuit66.itch.io/blacksite-operators/download/22065512"; do
+            echo "PROBE $url"
+            curl --location --silent --show-error --max-time 45 \
+              --dump-header /tmp/itch-download.headers \
+              --output /tmp/itch-download.body \
+              --write-out 'HTTP=%{http_code} TYPE=%{content_type} BYTES=%{size_download} FINAL=%{url_effective}\n' \
+              "$url" || true
+            tail -n 12 /tmp/itch-download.headers || true
+            head -c 180 /tmp/itch-download.body | strings || true
+          done
+
       - name: Download and inspect 1K pistol model and dependencies
         shell: bash
         run: |
