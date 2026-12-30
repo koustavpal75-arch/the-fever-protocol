@@ -39,6 +39,8 @@ const keys = new Set<string>();
 const targets: Target[] = [];
 let viewmodel: THREE.Group;
 let recoil = 0;
+let weaponObstacleBlend = 0;
+let weaponObstacleTarget = 0;
 let shotCooldown = 0;
 let enemyGroup: THREE.Group;
 let enemyVisual: THREE.Group;
@@ -723,8 +725,15 @@ function move(dt: number) {
   const direction = right.multiplyScalar(x).add(forward.multiplyScalar(z));
   if (direction.lengthSq() > 1) direction.normalize();
   const speed = keys.has('ShiftLeft') ? 5.2 : 3.35;
-  controller.computeColliderMovement(collider, { x: direction.x * speed * dt, y: -7 * dt, z: direction.z * speed * dt });
+  const requestedX = direction.x * speed * dt;
+  const requestedZ = direction.z * speed * dt;
+  const requestedHorizontal = Math.hypot(requestedX, requestedZ);
+  controller.computeColliderMovement(collider, { x: requestedX, y: -7 * dt, z: requestedZ });
   const delta = controller.computedMovement(), p = body.translation();
+  const resolvedHorizontal = Math.hypot(delta.x, delta.z);
+  // Lower the weapon only when Rapier actually clips requested horizontal movement.
+  // Ordinary movement, looking down, and vertical floor contact do not trigger it.
+  weaponObstacleTarget = requestedHorizontal > .035 && resolvedHorizontal + .025 < requestedHorizontal ? 1 : 0;
   const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
   body.setNextKinematicTranslation(next);
   camera.position.set(next.x, next.y + .63, next.z);
@@ -751,9 +760,10 @@ function animate() {
     recoil = THREE.MathUtils.damp(recoil, 0, 13, dt);
     const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
     const t = clock.elapsedTime;
-    viewmodel.position.y = -.31 + Math.sin(t * 9) * .008 * moving - recoil * .45;
-    viewmodel.position.x = .34 + Math.cos(t * 4.5) * .006 * moving;
-    viewmodel.rotation.x = -.04 - recoil * 1.8;
+    weaponObstacleBlend = THREE.MathUtils.damp(weaponObstacleBlend, weaponObstacleTarget, weaponObstacleTarget ? 11 : 6, dt);
+    viewmodel.position.y = -.31 - weaponObstacleBlend * .22 + Math.sin(t * 9) * .008 * moving - recoil * .45;
+    viewmodel.position.x = .34 + weaponObstacleBlend * .035 + Math.cos(t * 4.5) * .006 * moving;
+    viewmodel.rotation.x = -.04 - weaponObstacleBlend * .38 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
     if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); }
