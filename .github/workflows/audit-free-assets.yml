@@ -85,6 +85,18 @@ jobs:
                   print(match[:600])
           PY
 
+      - name: Probe public file endpoint for BLACKSITE FPS arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --request POST --location --silent --show-error --max-time 60 \
+            --dump-header /tmp/itch-file.headers \
+            --output /tmp/itch-file.body \
+            --write-out 'HTTP=%{http_code} TYPE=%{content_type} BYTES=%{size_download} FINAL=%{url_effective}\n' \
+            https://fatbiscuit66.itch.io/blacksite-operators/file/22065512 || true
+          tail -n 15 /tmp/itch-file.headers || true
+          head -c 240 /tmp/itch-file.body | strings || true
+
       - name: Probe public download for BLACKSITE FPS arms
         shell: bash
         run: |
