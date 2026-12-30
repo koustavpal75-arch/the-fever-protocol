@@ -16,7 +16,7 @@ const objective = document.querySelector<HTMLDivElement>('#objective')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x10151a, 0.027);
+scene.fog = new THREE.FogExp2(0x171d22, 0.012);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, .05, 100);
 camera.rotation.order = 'YXZ';
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -24,7 +24,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
@@ -154,10 +154,10 @@ function updateHallwayHorror(dt: number) {
   if (hallwayFlicker > 0) {
     hallwayFlicker = Math.max(0, hallwayFlicker - dt);
     const pulse = Math.random() > .42 ? .12 : 1.0;
-    hallwayLights.forEach((lamp, i) => { lamp.intensity = i === 1 ? .35 * pulse : .9 * pulse; });
+    hallwayLights.forEach((lamp, i) => { lamp.intensity = (i === 1 ? 1.05 : 1.65) * pulse; });
     hallwayBulbs.forEach((bulb, i) => { (bulb.material as THREE.MeshBasicMaterial).color.setHex(pulse < .2 ? 0x260c0a : (i === 1 ? 0xb12e25 : 0x9da7a8)); });
   } else if (hallwayLights.length) {
-    hallwayLights.forEach((lamp, i) => { lamp.intensity = i === 1 ? 2.4 : 1.35; });
+    hallwayLights.forEach((lamp, i) => { lamp.intensity = i === 1 ? 3.2 : 4.6; });
   }
   if (hallwayShadowTimer > 0) {
     hallwayShadowTimer = Math.max(0, hallwayShadowTimer - dt);
@@ -452,8 +452,8 @@ async function buildWorld() {
   createEnemy();
   const [, pistolModel] = await Promise.all([loadEnemyModel(), loadWeaponModel()]);
   await loadFpsArmsModel(pistolModel);
-  scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
-  const sun = new THREE.DirectionalLight(0x9baac0, 1.45);
+  scene.add(new THREE.HemisphereLight(0xc2d2df, 0x343039, 1.65));
+  const sun = new THREE.DirectionalLight(0xb5c6d6, 2.0);
   sun.position.set(-5, 9, 4); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
@@ -485,7 +485,7 @@ async function buildWorld() {
   for (const z of [10, 16, 22, 28]) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .18), new THREE.MeshBasicMaterial({ color: z === 16 ? 0xb12e25 : 0x9da7a8 }));
     strip.position.set(0, 3.82, z); scene.add(strip);
-    const corridorLamp = new THREE.PointLight(z === 16 ? 0xd43b2f : 0x8fa6ad, z === 16 ? 2.4 : 1.35, 8, 2);
+    const corridorLamp = new THREE.PointLight(z === 16 ? 0xe34b3b : 0xc3d5dc, z === 16 ? 3.2 : 4.6, 14, 2);
     corridorLamp.position.set(0, 3.5, z); scene.add(corridorLamp); hallwayLights.push(corridorLamp);
     hallwayBulbs.push(strip);
   }
@@ -541,9 +541,9 @@ async function buildWorld() {
   }
   for (const z of [3, -3, -9, -14]) {
     const fixture = new THREE.Mesh(new THREE.BoxGeometry(2.5, .08, .25), new THREE.MeshBasicMaterial({ color: 0xc4d2d0 }));
-    fixture.position.set(0, 3.85, z); scene.add(fixture); light(0x9bb9bb, 3.6, 0, 3.55, z, 10);
+    fixture.position.set(0, 3.85, z); scene.add(fixture); light(0xb9d3dc, 4.8, 0, 3.55, z, 14);
   }
-  light(0xa32d25, 2.8, -6.4, 2.8, 5.8, 8);
+  light(0xc33b31, 3.2, -6.4, 2.8, 5.8, 11);
 
   const door = box('Classroom door', new THREE.Vector3(0, 1.55, 6.77), new THREE.Vector3(1.7, 3.1, .16), mat(0x49372e), false);
   doorBody = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1.55, 6.77));
