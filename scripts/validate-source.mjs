@@ -97,6 +97,8 @@ assert.match(ts, /say\('TARGET DOWN\.', 1600\)/, 'Enemy death feedback appears i
 assert.match(ts, /function damagePlayer\(amount: number\)/, 'Player health and damage are implemented');
 assert.match(ts, /enemyController\.computeColliderMovement/, 'Enemy movement uses obstacle-aware controller');
 assert.match(ts, /raycaster\.intersectObjects\(scene\.children, true\)/, 'Combat uses scene raycasting');
+assert.match(ts, /function isViewmodelObject\(object: THREE\.Object3D\): boolean[\s\S]*?current === viewmodel/, 'Combat raycasts exclude every nested first-person weapon and arm mesh');
+assert.match(ts, /hits\.find\(h => !isViewmodelObject\(h\.object\)\)/, 'Shots resolve against world and enemy geometry rather than the viewmodel');
 assert.match(html, /id="enemy-healthbar"/, 'Enemy health feedback exists');
 assert.match(html, /id="player-health"/, 'Player health HUD exists');
 assert.match(html, /id="death-screen"/, 'Defeat and retry screen exists');
