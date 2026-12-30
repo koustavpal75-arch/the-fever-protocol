@@ -241,7 +241,7 @@ function createEnemy() {
   enemyController.setMinSlopeSlideAngle(Math.PI / 3);
   enemyGroup.position.set(-4.6, .95, -14.3);
 }
-async function loadWeaponModel() {
+async function loadWeaponModel(): Promise<THREE.Group | null> {
   const loader = new GLTFLoader();
   try {
     const url = new URL('assets/weapons/service-pistol/service_pistol_1k.gltf', document.baseURI).href;
@@ -263,11 +263,46 @@ async function loadWeaponModel() {
     pistol.rotation.y = Math.PI / 2;
     pistol.scale.setScalar(1.1);
     pistol.position.set(0, -.165, 0);
-    // Replace only the six temporary gun meshes; keep the placeholder gloved hand/sleeve.
+    // Replace only the six temporary gun meshes; the hand/sleeve remains until rigged arms load.
     viewmodel.children.slice(0, 6).forEach(object => { object.visible = false; });
+    pistol.name = 'service-pistol-model';
     viewmodel.add(pistol);
+    return pistol;
   } catch (error) {
     console.warn('The CC0 service pistol could not be loaded; using the procedural fallback.', error);
+    return null;
+  }
+}
+async function loadFpsArmsModel(pistol: THREE.Group | null) {
+  try {
+    const { blacksiteArmsBase64 } = await import('./assets/blacksite-arms-data');
+    if (!blacksiteArmsBase64) return;
+    const binary = atob(blacksiteArmsBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+    const arms = gltf.scene;
+    arms.name = 'first-person-gloved-arms';
+    arms.rotation.y = Math.PI / 2;
+    arms.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    if (pistol) {
+      viewmodel.remove(pistol);
+      // BLACKSITE arms use +X as forward and place the right hand at the pistol-grip origin.
+      // The Poly Haven mesh is shifted so its wooden grip meets that hand.
+      pistol.rotation.set(0, 0, 0);
+      pistol.position.set(.05, -.165, 0);
+      arms.add(pistol);
+    }
+    // Replace the temporary capsule glove/sleeve with the rigged, textured glove arms.
+    viewmodel.children.slice(6, 8).forEach(object => { object.visible = false; });
+    viewmodel.add(arms);
+  } catch (error) {
+    console.warn('The licensed FPS arms could not be loaded; keeping the placeholder hands.', error);
   }
 }
 async function loadEnemyModel() {
@@ -415,7 +450,8 @@ async function buildWorld() {
   scene.add(camera);
   createViewmodel();
   createEnemy();
-  await Promise.all([loadEnemyModel(), loadWeaponModel()]);
+  const [, pistolModel] = await Promise.all([loadEnemyModel(), loadWeaponModel()]);
+  await loadFpsArmsModel(pistolModel);
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
   const sun = new THREE.DirectionalLight(0x9baac0, 1.45);
   sun.position.set(-5, 9, 4); sun.castShadow = true;
