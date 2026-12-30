@@ -33,3 +33,24 @@ Low-poly prop packs may fill background set dressing, but must not determine the
 ## Current implementation status
 
 The current browser prototype still uses procedural placeholder geometry for its creature and first-person weapon. The recent environment pass adds generated grunge maps, shadow rendering, and classroom architectural details; it does not replace those placeholders with production assets. The next asset milestone must include an explicit licence and technical audit before any model is accepted.
+
+## Research shortlist — 30 December 2026
+
+These are candidates, not yet imported assets. Their pages provide useful licence and technical facts, but the actual downloaded files still need an in-project visual, rig, and mobile audit.
+
+| Role | Candidate | Licence and technical facts | Decision |
+|---|---|---|---|
+| First creature | [Scary Monster Creature — Mint](https://mint.gg/free-3d-models/scary-monster-creature) | CC0 1.0; static GLB 1.8 MB, 19,214 triangles, 3 embedded textures, 1.9 m tall. A separate free animated GLB is advertised with a 17-bone rig and 16 motion clips. | **Best creature candidate to test first.** Use the animated GLB, not the static download, if the free motion export is actually obtainable. Check animation quality and model appearance before replacing the prototype enemy. |
+| Pistol | [Service Pistol — Poly Haven, via ModelsXi](https://modelsxi.com/service-pistol) | CC0; realistic worn pistol, 9 MB GLB, 27,548 triangles, 2K textures, static. A free ModelsXi account is required. | **Best realistic pistol candidate found.** It is a mesh only; retain code-driven recoil until a suitable animation rig is available. |
+| FPS arms | [BLACKSITE OPERATORS](https://fatbiscuit66.itch.io/blacksite-operators) | Free for personal and commercial projects; GLB/FBX, embedded 2K PBR textures, rigged A-pose FPS arms included in a 59 MB pack. No animations. AI-assisted disclosure. Raw files may not be redistributed. | **Conditional candidate only.** Inspect the exact arms, glove/sleeve appearance, skeleton and weights first. It may not match the desired cinematic art direction or existing pistol grip. |
+| Gloves | [Realistic Gloves collection — Mint](https://mint.gg/free-3d-models/collection/gloves/realistic) | Collection page lists 10 free CC0 GLBs, mostly 6.8k–20k triangles. Individual gloves are static props, not a ready-made weighted FPS hand rig. | **Not a drop-in solution.** Only consider if a compatible glove mesh can be fitted and weighted to the selected arms rig. |
+
+### Rejected or unsuitable shortcuts
+
+- [PSX First Person Arms](https://drillimpact.itch.io/psx-first-person-arms-free) is CC0 and includes black glove variants and 17 animation clips, but its explicit PS1/PS2 style conflicts with the game's cinematic visual target. Do not use it as the final viewmodel.
+- [WRAD ARMS](https://wriks.itch.io/wrad-arms) is CC0 and rigged, but only 1,200 triangles with 512px texture and a deliberate GoldSource/retro aesthetic. It is suitable for prototyping, not this project's final visual target.
+- Paid first-person animation packs are excluded, even if their animation sets are attractive. In particular, do not purchase or depend on paid P50/other weapon animation bundles.
+
+### Acceptance gate
+
+No candidate above is marked approved yet. The exact file must be downloaded, its included licence/readme retained, and its mesh, materials, skeleton, skin weights, animation clips, orientation, scale and browser/mobile cost inspected. The current enemy and weapon placeholders remain in place until a candidate passes this gate. Never add a third-party asset as a runtime dependency from an external CDN.
