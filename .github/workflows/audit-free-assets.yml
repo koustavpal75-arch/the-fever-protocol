@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/asset-audit/service-pistol
+          mkdir -p /tmp/asset-audit/service-pistol/textures
           curl --silent --show-error --fail \
             --output /tmp/asset-audit/service-pistol/service_pistol_1k.gltf \
             https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/service_pistol/service_pistol_1k.gltf
