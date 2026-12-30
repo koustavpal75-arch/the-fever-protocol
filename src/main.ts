@@ -370,7 +370,20 @@ async function loadEnemyModel() {
 }
 function playEnemyAnimation(name: string, fade = .18, once = false) {
   const next = enemyActions.get(name);
-  if (!next || enemyCurrentClip === name) return next ?? null;
+  if (!next) return null;
+  if (enemyCurrentClip === name) {
+    // A one-shot attack must restart for every new attack cycle; returning the
+    // finished action here leaves later attacks with no visible punch.
+    if (once) {
+      next.stop();
+      next.reset();
+      next.enabled = true;
+      next.setLoop(THREE.LoopOnce, 1);
+      next.clampWhenFinished = true;
+      next.play();
+    }
+    return next;
+  }
   const previous = enemyActions.get(enemyCurrentClip);
   next.reset();
   next.enabled = true;
@@ -484,7 +497,10 @@ function updateEnemy(dt: number) {
   if (enemyState !== 'attack' && distance <= 1.55 && enemyAttackCooldown > 0) enemyState = 'idle';
   if (enemyUsesRiggedModel) {
     if (enemyState === 'chase') playEnemyAnimation(enemyActions.has('zombie-walk') ? 'zombie-walk' : 'walk');
-    else if (enemyState === 'attack') playEnemyAnimation('punch-cross', .08, true);
+    else if (enemyState === 'attack') {
+      const attackAction = playEnemyAnimation('punch-cross', .08, true);
+      if (attackAction) attackAction.timeScale = attackAction.getClip().duration / .72;
+    }
     else playEnemyAnimation('idle-subtle');
   } else {
     const gait = enemyState === 'chase' ? Math.sin(enemyAnimTime * 10) : Math.sin(enemyAnimTime * 2.2) * .12;
