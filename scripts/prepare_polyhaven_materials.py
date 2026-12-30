@@ -23,14 +23,17 @@ def get_json(url):
         return json.loads(response.read())
 
 def map_file(files, candidates):
-    # Poly Haven uses named map entries (Diffuse, nor_gl, Rough), each
-    # containing format variants such as jpg/png/exr.
-    for name, variants in files.items():
-        if name.lower() in candidates and isinstance(variants, dict):
+    # Poly Haven's actual tree is map type -> resolution -> format -> file.
+    for name, resolutions in files.items():
+        if name.lower() in candidates and isinstance(resolutions, dict):
+            variants = resolutions.get("1k") or resolutions.get("1K")
+            if not isinstance(variants, dict):
+                continue
             for fmt in ("jpg", "png"):
-                if fmt in variants and isinstance(variants[fmt], dict) and variants[fmt].get("url"):
-                    return variants[fmt]
-    raise RuntimeError(f"Required map missing. Available maps: {list(files)}")
+                info = variants.get(fmt)
+                if isinstance(info, dict) and info.get("url"):
+                    return info
+    raise RuntimeError(f"Required 1K map missing. Available maps: {list(files)}")
 
 def download_verified(info, destination):
     req = urllib.request.Request(info["url"], headers={"User-Agent": UA})
@@ -52,13 +55,10 @@ for asset_id, role in ASSETS.items():
     # Poly Haven states all published assets are CC0; the exact asset pages
     # linked in the asset register independently identify these as CC0.
     files = get_json(f"{API}/files/{asset_id}")
-    resolution = files.get("1k") or files.get("1K")
-    if not isinstance(resolution, dict):
-        raise RuntimeError(f"No 1K texture files available for {asset_id}: {list(files)}")
     maps = {
-        "basecolor.jpg": map_file(resolution, {"diffuse", "diff"}),
-        "normal.jpg": map_file(resolution, {"nor_gl", "normal_gl"}),
-        "roughness.jpg": map_file(resolution, {"rough", "roughness"}),
+        "basecolor.jpg": map_file(files, {"diffuse", "diff"}),
+        "normal.jpg": map_file(files, {"nor_gl", "normal_gl"}),
+        "roughness.jpg": map_file(files, {"rough", "roughness"}),
     }
     for filename, info in maps.items():
         result = download_verified(info, ROOT / "public" / "assets" / "materials" / role / filename)
