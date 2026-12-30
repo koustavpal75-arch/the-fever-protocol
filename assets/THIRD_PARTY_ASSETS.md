@@ -39,3 +39,12 @@ Do not redistribute the raw model as a standalone asset.
 - Technical audit: 5,420 triangles; one 7-joint skin (chest, upper arms, forearms, hands); 5 materials including `GloveDark` and `CamoFabric`; 9 embedded textures; no animation clips.
 - Import policy: the raw GLB is **not committed to the public repository**. A CI preparation script downloads it, verifies the included licence and GLB structure, then embeds it in the compiled game bundle for in-game use. Do not publish the raw archive or extracted GLB.
 - Limitation: fingers are part of the pre-posed glove mesh and have no individual bones; the arm/forearm/hand joints are poseable. The pack's hand pose is designed for a rifle, so its fit to the current pistol must be checked and may need adjustment.
+
+
+## Environment PBR materials — Poly Haven
+
+- [Concrete Floor](https://polyhaven.com/a/concrete_floor), CC0; 1K base-colour, OpenGL normal and roughness JPG maps.
+- [Concrete Wall 001](https://polyhaven.com/a/concrete_wall_001), CC0; 1K base-colour, OpenGL normal and roughness JPG maps.
+- Build script: `scripts/prepare_polyhaven_materials.py`.
+- Download method: official Poly Haven API; exact CC0 metadata checked and every downloaded map MD5-verified against API metadata.
+- Runtime: local files under `public/assets/materials/floor/` and `public/assets/materials/wall/`; no external CDN request from the game.
