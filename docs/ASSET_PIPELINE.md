@@ -32,11 +32,13 @@ Low-poly prop packs may fill background set dressing, but must not determine the
 
 ## Current implementation status
 
+The BLACKSITE arms use a custom commercial-use licence, not CC0. The exact licence is preserved in `assets/BLACKSITE_OPERATORS_LICENSE.txt`. Its raw GLB is intentionally not committed to the public repository; CI downloads it, checks the licence and structure, and embeds it into the game build. Do not publish the original archive or extracted raw model.
+
 - **Creature:** the CC0 animated GLB is bundled locally at `src/assets/scary-monster-animated.glb`. Three.js GLTFLoader loads it when the player starts the game. The game uses the included idle-subtle, zombie-walk, punch-cross and death-d clips. The old procedural creature remains as a fallback if loading fails.
 - **Creature technical audit:** 2,255,172 bytes; 19,214 triangles; one mesh/material; three textures; one 17-joint skin; 16 animation clips. The GitHub Actions asset audit and production build passed.
 - **Weapon:** the CC0 Poly Haven Service Pistol is now bundled locally and loaded in the viewmodel. It contains two grip variants; the wooden-grip variant is selected. The mesh is static and recoil remains code-driven.
-- **Hands and gloves:** still simplified procedural placeholders. The next hero-asset milestone is a compatible rigged FPS arms/gloves model with commercial-use rights.
-- **Visual validation:** creature and pistol assets have passed structural, dependency/hash and browser-bundle checks. Their in-game appearance, grip alignment, animation fit and performance have not yet been checked on a physical Android or iPad device.
+- **Hands and gloves:** the BLACKSITE first-person arms pack is now loaded through a CI-generated embedded module. It includes camo sleeves and dark gloves, 5,420 triangles, 7 arm/hand joints, 5 materials and 9 embedded PBR textures. Its pre-posed grip has the right hand on a pistol grip and the left hand under a handguard. It has no finger bones or animation clips, so the pistol fit and hand pose still need visual review.
+- **Visual validation:** creature, pistol and gloved arms have passed structural, licence, dependency and browser-bundle checks. Their in-game appearance, pistol grip alignment, arm framing and performance have not yet been checked on a physical Android or iPad device.
 - **Environment:** the procedural grunge maps, shadow rendering, and classroom architectural details remain an initial art pass, not final production environments.
 
 Do not mark the creature visually approved until it has been reviewed in the live game. The next asset milestone must retain this same licence and technical audit gate.
