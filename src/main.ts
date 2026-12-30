@@ -46,6 +46,11 @@ let enemyArms: THREE.Object3D[] = [], enemyLegs: THREE.Object3D[] = [];
 let enemyMixer: THREE.AnimationMixer | null = null;
 const enemyActions = new Map<string, THREE.AnimationAction>();
 let enemyCurrentClip = '';
+let enemyWalkAction: THREE.AnimationAction | null = null;
+const enemyFootBones: THREE.Bone[] = [];
+const enemyFootLocks = new Map<THREE.Bone, THREE.Vector3>();
+const enemyFootLast = new Map<THREE.Bone, THREE.Vector3>();
+let enemyActualSpeed = 0;
 let enemyUsesRiggedModel = false;
 let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
 let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0;
@@ -359,6 +364,14 @@ async function loadEnemyModel() {
     }
     enemyArms = [];
     enemyLegs = [];
+    enemyFootBones.length = 0;
+    enemyFootLocks.clear();
+    enemyFootLast.clear();
+    for (const name of ['LeftFoot', 'RightFoot']) {
+      const foot = model.getObjectByName(name);
+      if (foot instanceof THREE.Bone) enemyFootBones.push(foot);
+    }
+    enemyWalkAction = enemyActions.get('zombie-walk') ?? enemyActions.get('walk') ?? null;
     enemyUsesRiggedModel = true;
     playEnemyAnimation('idle-subtle', .15);
   } catch (error) {
@@ -464,6 +477,8 @@ function updateEnemy(dt: number) {
     });
     const delta = enemyController.computedMovement();
     const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
+    enemyActualSpeed = Math.hypot(delta.x, delta.z) / Math.max(dt, .0001);
+    if (enemyWalkAction) enemyWalkAction.timeScale = THREE.MathUtils.clamp(enemyActualSpeed / 1.2, .55, 1.45);
     enemyBody.setNextKinematicTranslation(next);
     enemyGroup.position.set(next.x, next.y, next.z);
   } else if (enemyAttackCooldown <= 0) {
@@ -474,7 +489,7 @@ function updateEnemy(dt: number) {
   }
   if (enemyAttackAnim <= 0 && distance <= 1.42) enemyState = 'idle';
   if (enemyUsesRiggedModel) {
-    if (enemyState === 'chase') playEnemyAnimation('zombie-walk');
+    if (enemyState === 'chase') playEnemyAnimation(enemyActions.has('zombie-walk') ? 'zombie-walk' : 'walk');
     else if (enemyState === 'attack') playEnemyAnimation('punch-cross', .08, true);
     else playEnemyAnimation('idle-subtle');
   } else {
