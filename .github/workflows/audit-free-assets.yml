@@ -60,6 +60,28 @@ jobs:
           print(json.dumps(data["gltf"]["1k"]["gltf"], indent=2))
           PY
 
+      - name: Inspect the free commercial FPS arms download endpoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re, urllib.request
+          url = "https://fatbiscuit66.itch.io/blacksite-operators"
+          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 TheFeverProtocolAssetAudit/0.1"})
+          html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+          print("PAGE_BYTES", len(html))
+          for pattern in [
+              r'data-game_id="[^"]+"',
+              r'data-upload_id="[^"]+"',
+              r'data-download[^=]*="[^"]+"',
+              r'<form[^>]+action="[^"]+"',
+              r'https?[^"\\ ]+download[^"\\ ]*',
+              r'Blacksite-Operators-Expansion[^"\\ ]*'
+          ]:
+              print("PATTERN", pattern)
+              for match in re.findall(pattern, html, re.I)[:12]:
+                  print(match[:600])
+          PY
+
       - name: Download and inspect 1K pistol model and dependencies
         shell: bash
         run: |
