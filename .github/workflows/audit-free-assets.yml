@@ -112,6 +112,30 @@ jobs:
             head -c 180 /tmp/itch-download.body | strings || true
           done
 
+      - name: Download and inspect BLACKSITE arms archive
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, pathlib, urllib.request, zipfile
+          endpoint = "https://fatbiscuit66.itch.io/blacksite-operators/file/22065512"
+          request = urllib.request.Request(endpoint, data=b"", method="POST", headers={"User-Agent": "TheFeverProtocolAssetAudit/0.1"})
+          with urllib.request.urlopen(request, timeout=30) as response:
+              payload = json.loads(response.read())
+          download_url = payload["url"]
+          archive = pathlib.Path("/tmp/asset-audit/blacksite-operators.zip")
+          with urllib.request.urlopen(download_url, timeout=120) as response, archive.open("wb") as output:
+              while True:
+                  chunk = response.read(1024 * 1024)
+                  if not chunk:
+                      break
+                  output.write(chunk)
+          print("ARCHIVE_BYTES", archive.stat().st_size)
+          with zipfile.ZipFile(archive) as bundle:
+              for item in bundle.infolist():
+                  if not item.is_dir():
+                      print(f"ARCHIVE_FILE {item.file_size} {item.filename}")
+          PY
+
       - name: Download and inspect 1K pistol model and dependencies
         shell: bash
         run: |
