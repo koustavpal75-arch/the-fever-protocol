@@ -66,5 +66,16 @@ def inspect(path):
     return report
 
 if __name__ == "__main__":
-    for filename in sys.argv[1:]:
-        inspect(filename)
+    arguments = sys.argv[1:]
+    require_animated = "--require-animated" in arguments
+    filenames = [arg for arg in arguments if arg != "--require-animated"]
+    if not filenames:
+        raise SystemExit("Usage: audit_glb.py [--require-animated] FILE.glb [...]")
+    for filename in filenames:
+        report = inspect(filename)
+        if require_animated:
+            assert report["skins"] == 1 and report["skin_joint_counts"] == [17], "Expected one 17-joint skin"
+            assert report["animations"] == 16, "Expected all 16 source animation clips"
+            assert report["approx_triangles"] == 19214, "Unexpected creature triangle count"
+            assert report["bytes"] == 2255172, "Unexpected source GLB file size"
+            print("PASS: bundled CC0 creature rig and animation metadata match the audited source.")
