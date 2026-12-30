@@ -378,6 +378,29 @@ function playEnemyAnimation(name: string, fade = .18, once = false) {
   enemyCurrentClip = name;
   return next;
 }
+function updateEnemyFootLocks() {
+  if (!enemyUsesRiggedModel || enemyFootBones.length === 0 || !enemyAwake || enemyState === 'dead') return;
+  enemyGroup.updateMatrixWorld(true);
+  for (const foot of enemyFootBones) {
+    foot.updateWorldMatrix(true, false);
+    const current = foot.getWorldPosition(new THREE.Vector3());
+    const previous = enemyFootLast.get(foot);
+    const verticalSpeed = previous ? Math.abs(current.y - previous.y) * 60 : 99;
+    const nearGround = current.y <= .16;
+    if (!enemyFootLocks.has(foot) && nearGround && verticalSpeed < .75) {
+      enemyFootLocks.set(foot, current.clone());
+    }
+    if (enemyFootLocks.has(foot)) {
+      if (current.y > .28) {
+        enemyFootLocks.delete(foot);
+      } else if (foot.parent) {
+        const localTarget = foot.parent.worldToLocal(enemyFootLocks.get(foot)!.clone());
+        foot.position.copy(localTarget);
+      }
+    }
+    enemyFootLast.set(foot, current);
+  }
+}
 function damageEnemy(amount: number) {
   if (enemyHealth <= 0) return;
   wakeEnemy();
@@ -700,7 +723,7 @@ function animate() {
     viewmodel.rotation.x = -.04 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
-    if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); }
+    if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); updateEnemyFootLocks(); }
   }
   renderer.render(scene, camera);
 }
