@@ -138,8 +138,12 @@ jobs:
               arms = pathlib.Path("/tmp/asset-audit/player_arms_firstperson.glb")
               arms.write_bytes(bundle.read(arms_name))
               print("EXTRACTED_FPS_ARMS_BYTES", arms.stat().st_size)
+              rifleman_name = "Blacksite-Operators/models_glb/operator_rifleman.glb"
+              rifleman = pathlib.Path("/tmp/asset-audit/operator_rifleman.glb")
+              rifleman.write_bytes(bundle.read(rifleman_name))
+              print("EXTRACTED_RIFLEMAN_BYTES", rifleman.stat().st_size)
           PY
-          python scripts/audit_glb.py /tmp/asset-audit/player_arms_firstperson.glb
+          python scripts/audit_glb.py /tmp/asset-audit/player_arms_firstperson.glb /tmp/asset-audit/operator_rifleman.glb
 
       - name: Download and inspect 1K pistol model and dependencies
         shell: bash
