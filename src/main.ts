@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import './style.css';
 
@@ -42,6 +43,10 @@ let shotCooldown = 0;
 let enemyGroup: THREE.Group;
 let enemyVisual: THREE.Group;
 let enemyArms: THREE.Object3D[] = [], enemyLegs: THREE.Object3D[] = [];
+let enemyMixer: THREE.AnimationMixer | null = null;
+const enemyActions = new Map<string, THREE.AnimationAction>();
+let enemyCurrentClip = '';
+let enemyUsesRiggedModel = false;
 let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
 let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0;
 let chapterTransitioned = false, chapterComplete = false;
@@ -236,6 +241,52 @@ function createEnemy() {
   enemyController.setMinSlopeSlideAngle(Math.PI / 3);
   enemyGroup.position.set(-4.6, .95, -14.3);
 }
+async function loadEnemyModel() {
+  const loader = new GLTFLoader();
+  try {
+    const gltf = await loader.loadAsync(new URL('./assets/scary-monster-animated.glb', import.meta.url).href);
+    const model = gltf.scene;
+    const bounds = new THREE.Box3().setFromObject(model);
+    const height = Math.max(.001, bounds.max.y - bounds.min.y);
+    const scale = 1.72 / height;
+    model.scale.setScalar(scale);
+    model.position.y = -((bounds.min.y + bounds.max.y) * .5) * scale;
+    model.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    enemyVisual.clear();
+    enemyVisual.add(model);
+    enemyMixer = new THREE.AnimationMixer(model);
+    enemyActions.clear();
+    for (const clip of gltf.animations) {
+      const action = enemyMixer.clipAction(clip);
+      action.enabled = true;
+      enemyActions.set(clip.name.toLowerCase(), action);
+    }
+    enemyArms = [];
+    enemyLegs = [];
+    enemyUsesRiggedModel = true;
+    playEnemyAnimation('idle-subtle', .15);
+  } catch (error) {
+    console.warn('The CC0 creature could not be loaded; using the procedural fallback.', error);
+  }
+}
+function playEnemyAnimation(name: string, fade = .18, once = false) {
+  const next = enemyActions.get(name);
+  if (!next || enemyCurrentClip === name) return next ?? null;
+  const previous = enemyActions.get(enemyCurrentClip);
+  next.reset();
+  next.enabled = true;
+  next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+  next.clampWhenFinished = once;
+  next.fadeIn(fade).play();
+  if (previous) previous.fadeOut(fade);
+  enemyCurrentClip = name;
+  return next;
+}
 function damageEnemy(amount: number) {
   if (enemyHealth <= 0) return;
   wakeEnemy();
@@ -254,6 +305,10 @@ function damageEnemy(amount: number) {
   if (enemyHealth <= 0) {
     enemyAwake = false;
     enemyState = 'dead'; enemyDeathTimer = .72;
+    if (enemyUsesRiggedModel) {
+      const deathAction = playEnemyAnimation('death-d', .12, true);
+      if (deathAction) enemyDeathTimer = Math.max(.72, deathAction.getClip().duration);
+    }
     say('IT STOPS MOVING. FOR NOW.', 2800);
     objective.textContent = 'Reach the classroom door.';
   } else {
@@ -273,9 +328,10 @@ function damagePlayer(amount: number) {
 }
 function updateEnemy(dt: number) {
   enemyAnimTime += dt;
+  enemyMixer?.update(dt);
   if (enemyState === 'dead') {
     enemyDeathTimer = Math.max(0, enemyDeathTimer - dt);
-    enemyVisual.scale.setScalar(Math.max(.02, enemyDeathTimer / .72));
+    if (!enemyUsesRiggedModel) enemyVisual.scale.setScalar(Math.max(.02, enemyDeathTimer / .72));
     if (enemyDeathTimer <= 0) { enemyGroup.visible = false; enemyState = 'dormant'; }
     return;
   }
@@ -297,15 +353,23 @@ function updateEnemy(dt: number) {
     enemyBody.setNextKinematicTranslation(next);
     enemyGroup.position.set(next.x, next.y, next.z);
   } else if (enemyAttackCooldown <= 0) {
-    enemyAttackCooldown = 1.15; enemyAttackAnim = .34; enemyState = 'attack';
+    enemyAttackCooldown = 1.15;
+    enemyAttackAnim = Math.max(.34, enemyActions.get('punch-cross')?.getClip().duration ?? .34);
+    enemyState = 'attack';
     damagePlayer(12);
   }
   if (enemyAttackAnim <= 0 && distance <= 1.42) enemyState = 'idle';
-  const gait = enemyState === 'chase' ? Math.sin(enemyAnimTime * 10) : Math.sin(enemyAnimTime * 2.2) * .12;
-  enemyArms.forEach((arm, i) => { arm.rotation.x = enemyState === 'attack' ? -.95 : gait * (i === 0 ? 1 : -1) * .55; arm.rotation.z = (i === 0 ? -.28 : .28) + (enemyState === 'attack' ? (i === 0 ? -.45 : .45) : 0); });
-  enemyLegs.forEach((leg, i) => { leg.rotation.x = enemyState === 'chase' ? gait * (i === 0 ? -1 : 1) * .5 : 0; });
-  enemyVisual.rotation.z = enemyState === 'attack' ? -.08 : Math.sin(enemyAnimTime * 2.5) * .025;
-  enemyVisual.scale.y = enemyState === 'attack' ? .9 : 1;
+  if (enemyUsesRiggedModel) {
+    if (enemyState === 'chase') playEnemyAnimation('zombie-walk');
+    else if (enemyState === 'attack') playEnemyAnimation('punch-cross', .08, true);
+    else playEnemyAnimation('idle-subtle');
+  } else {
+    const gait = enemyState === 'chase' ? Math.sin(enemyAnimTime * 10) : Math.sin(enemyAnimTime * 2.2) * .12;
+    enemyArms.forEach((arm, i) => { arm.rotation.x = enemyState === 'attack' ? -.95 : gait * (i === 0 ? 1 : -1) * .55; arm.rotation.z = (i === 0 ? -.28 : .28) + (enemyState === 'attack' ? (i === 0 ? -.45 : .45) : 0); });
+    enemyLegs.forEach((leg, i) => { leg.rotation.x = enemyState === 'chase' ? gait * (i === 0 ? -1 : 1) * .5 : 0; });
+    enemyVisual.rotation.z = enemyState === 'attack' ? -.08 : Math.sin(enemyAnimTime * 2.5) * .025;
+    enemyVisual.scale.y = enemyState === 'attack' ? .9 : 1;
+  }
   enemyGroup.lookAt(camera.position.x, enemyGroup.position.y + .25, camera.position.z);
 }
 
@@ -322,6 +386,7 @@ async function buildWorld() {
   scene.add(camera);
   createViewmodel();
   createEnemy();
+  await loadEnemyModel();
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
   const sun = new THREE.DirectionalLight(0x9baac0, 1.45);
   sun.position.set(-5, 9, 4); sun.castShadow = true;
