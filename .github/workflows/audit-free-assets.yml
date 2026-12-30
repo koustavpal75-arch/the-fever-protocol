@@ -56,6 +56,8 @@ jobs:
                   for kind, details in formats.items():
                       if isinstance(details, dict) and "url" in details:
                           print(f"FORMAT={fmt}/{resolution}/{kind} BYTES={details.get('size')} URL={details['url']}")
+          print("GLTF_1K_DETAILS:")
+          print(json.dumps(data["gltf"]["1k"]["gltf"], indent=2))
           PY
 
       - name: Enforce animated model requirements
