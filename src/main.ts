@@ -47,9 +47,6 @@ let enemyMixer: THREE.AnimationMixer | null = null;
 const enemyActions = new Map<string, THREE.AnimationAction>();
 let enemyCurrentClip = '';
 let enemyWalkAction: THREE.AnimationAction | null = null;
-const enemyFootBones: THREE.Bone[] = [];
-const enemyFootLocks = new Map<THREE.Bone, THREE.Vector3>();
-const enemyFootLast = new Map<THREE.Bone, THREE.Vector3>();
 let enemyActualSpeed = 0;
 let enemyUsesRiggedModel = false;
 let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
@@ -364,13 +361,6 @@ async function loadEnemyModel() {
     }
     enemyArms = [];
     enemyLegs = [];
-    enemyFootBones.length = 0;
-    enemyFootLocks.clear();
-    enemyFootLast.clear();
-    for (const name of ['LeftFoot', 'RightFoot']) {
-      const foot = model.getObjectByName(name);
-      if (foot instanceof THREE.Bone) enemyFootBones.push(foot);
-    }
     enemyWalkAction = enemyActions.get('zombie-walk') ?? enemyActions.get('walk') ?? null;
     enemyUsesRiggedModel = true;
     playEnemyAnimation('idle-subtle', .15);
@@ -390,29 +380,6 @@ function playEnemyAnimation(name: string, fade = .18, once = false) {
   if (previous) previous.fadeOut(fade);
   enemyCurrentClip = name;
   return next;
-}
-function updateEnemyFootLocks() {
-  if (!enemyUsesRiggedModel || enemyFootBones.length === 0 || !enemyAwake || enemyState === 'dead') return;
-  enemyGroup.updateMatrixWorld(true);
-  for (const foot of enemyFootBones) {
-    foot.updateWorldMatrix(true, false);
-    const current = foot.getWorldPosition(new THREE.Vector3());
-    const previous = enemyFootLast.get(foot);
-    const verticalSpeed = previous ? Math.abs(current.y - previous.y) * 60 : 99;
-    const nearGround = current.y <= .16;
-    if (!enemyFootLocks.has(foot) && nearGround && verticalSpeed < .75) {
-      enemyFootLocks.set(foot, current.clone());
-    }
-    if (enemyFootLocks.has(foot)) {
-      if (current.y > .28) {
-        enemyFootLocks.delete(foot);
-      } else if (foot.parent) {
-        const localTarget = foot.parent.worldToLocal(enemyFootLocks.get(foot)!.clone());
-        foot.position.copy(localTarget);
-      }
-    }
-    enemyFootLast.set(foot, current);
-  }
 }
 function damageEnemy(amount: number) {
   if (enemyHealth <= 0) return;
@@ -434,7 +401,6 @@ function damageEnemy(amount: number) {
     enemyState = 'dead';
     enemyAttackAnim = 0;
     enemyDeathTimer = 1.35;
-    enemyFootLocks.clear();
     if (enemyUsesRiggedModel) {
       const deathAction = playEnemyAnimation('death-d', .06, true);
       if (deathAction) {
@@ -766,7 +732,7 @@ function animate() {
     viewmodel.rotation.x = -.04 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
-    if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); updateEnemyFootLocks(); }
+    if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); }
   }
   renderer.render(scene, camera);
 }
