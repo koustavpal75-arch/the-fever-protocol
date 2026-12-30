@@ -672,6 +672,14 @@ function nearestTarget(): Target | null {
 }
 function interact() { const target = nearestTarget(); target ? target.action() : say('NOTHING WITHIN REACH.', 900); }
 function updateAmmo() { document.querySelector('#ammo')!.textContent = ammo + ' / ' + reserveAmmo; }
+function isViewmodelObject(object: THREE.Object3D): boolean {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (current === viewmodel) return true;
+    current = current.parent;
+  }
+  return false;
+}
 function shoot() {
   if (!started || gameOver || reloading || shotCooldown > 0) return;
   if (ammo <= 0) { say('EMPTY. RELOAD WITH R.', 900); return; }
@@ -682,7 +690,7 @@ function shoot() {
   // The nearest visible scene intersection decides whether the shot hits the creature or scenery.
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects(scene.children, true);
-  const hit = hits.find(h => !viewmodel.children.includes(h.object) && h.object !== viewmodel);
+  const hit = hits.find(h => !isViewmodelObject(h.object));
   if (hit && hit.distance < 35) {
     let object: THREE.Object3D | null = hit.object;
     while (object && object !== enemyGroup) object = object.parent;
