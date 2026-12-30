@@ -100,11 +100,19 @@ jobs:
           for resource in resources:
               assert resource.is_file() and resource.stat().st_size > 0, f"Missing dependency: {resource}"
           print(json.dumps({
-              "nodes": len(doc.get("nodes", [])),
-              "meshes": len(doc.get("meshes", [])),
+              "nodes": [
+                  {k: node[k] for k in ("name", "mesh", "children", "translation", "rotation", "scale") if k in node}
+                  for node in doc.get("nodes", [])
+              ],
+              "scene_roots": doc.get("scenes", [{}])[0].get("nodes", []),
+              "mesh_names": [mesh.get("name") for mesh in doc.get("meshes", [])],
+              "position_bounds": [
+                  {"min": accessor.get("min"), "max": accessor.get("max")}
+                  for accessor in accessors if accessor.get("type") == "VEC3" and "min" in accessor and "max" in accessor
+              ],
               "materials": len(doc.get("materials", [])),
               "textures": len(doc.get("textures", [])),
-              "images": len(doc.get("images", [])),
+              "images": doc.get("images", []),
               "approx_triangles": triangles,
               "binary_bytes": (root / "service_pistol.bin").stat().st_size,
               "texture_bytes": {p.name: p.stat().st_size for p in resources[1:]},
