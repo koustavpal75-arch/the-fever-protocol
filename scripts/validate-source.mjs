@@ -61,6 +61,13 @@ assert.match(ts, /playEnemyAnimation\('death-d'/, 'Rigged creature death animati
 assert.ok(existsSync(new URL('../src/assets/scary-monster-animated.glb', import.meta.url)), 'Verified CC0 animated creature asset exists');
 assert.ok(existsSync(new URL('../assets/THIRD_PARTY_ASSETS.md', import.meta.url)), 'Third-party asset provenance and licence are recorded');
 assert.match(ts, /function updateEnemy\(dt: number\)/, 'Enemy pursuit and attack update exists');
+assert.match(ts, /enemyActualSpeed = Math\.hypot\(delta\.x, delta\.z\)/, 'Creature gait speed follows collision-resolved horizontal movement');
+assert.match(ts, /enemyWalkAction\.timeScale = THREE\.MathUtils\.clamp/, 'Creature walk cycle rate is synchronised to actual travel speed');
+assert.match(ts, /getObjectByName\(name\)/, 'Creature foot joints are discovered from the audited skeleton');
+assert.match(ts, /enemyFootLocks\.set\(foot, current\.clone\(\)\)/, 'Creature stance feet capture world-space lock targets');
+assert.match(ts, /foot\.parent\.worldToLocal/, 'Creature stance foot targets are maintained in parent-local space');
+assert.match(ts, /updateEnemyFootLocks\(\)/, 'Creature foot locking updates after physics movement');
+
 assert.match(ts, /enemyState: 'dormant' \| 'idle' \| 'chase' \| 'attack' \| 'dead'/, 'Enemy animation states are defined');
 assert.match(ts, /enemyArms\.forEach/, 'Enemy attack and locomotion pose animation exists');
 assert.match(ts, /enemyLegs\.forEach/, 'Enemy gait animation exists');
