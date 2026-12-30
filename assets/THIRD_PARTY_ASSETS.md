@@ -12,3 +12,18 @@
 - Download and GLB structure audit: GitHub Actions asset-audit workflow, 30 December 2026.
 
 The model is a candidate game enemy, not an endorsement of every included animation. Only the suitable idle, walk/zombie-walk, attack and death clips should be used. Retain this notice with the integrated asset. Do not sell or distribute the raw model as a standalone asset.
+
+## Service Pistol — Poly Haven
+
+- Creator: Mateusz Sadek.
+- Source: https://polyhaven.com/a/service_pistol
+- Licence: CC0 1.0 Universal; commercial use and modification permitted without attribution.
+- Licence deed: https://creativecommons.org/publicdomain/zero/1.0/
+- Imported format: glTF 2.0 with external binary and three 1K JPG PBR textures.
+- Imported folder: `public/assets/weapons/service-pistol/`
+- Verified structure: 11 nodes/meshes, 27,548 triangles, one material, three textures; 1K texture dependencies and binary file MD5 hashes checked against the Poly Haven API.
+- The model is static and has no rig or animations. Recoil remains code-driven. The file contains two grip variants and separate magazine/bullet props; runtime integration selects the wooden-grip pistol components only.
+- API access was used only during this one-time import. The game does not fetch assets from Poly Haven at runtime.
+- Download and dependency audit: GitHub Actions, 30 December 2026.
+
+Do not redistribute the raw model as a standalone asset.
