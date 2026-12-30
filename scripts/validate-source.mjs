@@ -107,3 +107,7 @@ assert.match(html, /id="reload-button"/, 'Touch reload control exists');
 assert.match(css, /@media\(pointer:coarse\)/, 'Touch layout styling exists');
 assert.ok(existsSync(new URL('../tsconfig.json', import.meta.url)), 'TypeScript config exists');
 console.log('PASS: project manifest, entry point, FPS input, touch controls, interaction gate, and responsive HUD checks.');
+assert.match(ts, /weaponObstacleTarget = requestedHorizontal > \.035 && resolvedHorizontal \+ \.025 < requestedHorizontal \? 1 : 0/, 'Weapon lowering is triggered by actual horizontal obstacle collision');
+assert.match(ts, /weaponObstacleBlend = THREE\.MathUtils\.damp/, 'Weapon collision lowering blends smoothly and recovers');
+assert.match(ts, /viewmodel\.position\.y = -\.31 - weaponObstacleBlend \* \.22/, 'Weapon lowers vertically when the player presses into an obstacle');
+assert.match(ts, /viewmodel\.rotation\.x = -\.04 - weaponObstacleBlend \* \.38/, 'Weapon pitches downward during obstacle collision');
