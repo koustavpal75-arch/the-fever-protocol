@@ -26,6 +26,12 @@ assert.match(ts, /0xc3d5dc, z === 16 \? 3\.2 : 4\.6, 14/, 'Hallway practical lig
 assert.match(ts, /toneMappingExposure = 1\.32/, 'Exposure is calibrated for readable dark environments');
 assert.match(ts, /function grungeMap\(/, 'Procedural surface grunge maps are generated');
 assert.match(ts, /function textured\(/, 'Environment materials use texture maps');
+assert.match(ts, /function polyHavenMaterial\(/, 'Environment uses imported Poly Haven PBR materials');
+assert.match(ts, /normalMap: loadMap\('normal\.jpg'\)/, 'Imported environment materials include normal maps');
+assert.match(ts, /roughnessMap: loadMap\('roughness\.jpg'\)/, 'Imported environment materials include roughness maps');
+assert.match(ts, /polyHavenMaterial\('floor'/, 'Classroom floor uses a scanned CC0 material');
+assert.match(ts, /polyHavenMaterial\('wall'/, 'Classroom walls use a scanned CC0 material');
+assert.ok(existsSync(new URL('../scripts/prepare_polyhaven_materials.py', import.meta.url)), 'Poly Haven material preparation pipeline exists');
 assert.match(ts, /Window mullion/, 'Classroom has layered architectural window details');
 assert.match(ts, /Wall dado rail/, 'Classroom has architectural wall trim');
 assert.match(ts, /createViewmodel/, 'Camera-attached weapon viewmodel is created');
