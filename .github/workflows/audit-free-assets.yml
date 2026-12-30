@@ -1,0 +1,52 @@
+name: Audit free hero asset downloads
+
+on:
+  push:
+    branches: [fever-protocol-foundation]
+    paths:
+      - '.github/workflows/audit-free-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe the CC0 creature files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/asset-audit
+          probe() {
+            local label="$1"
+            local url="$2"
+            local output="/tmp/asset-audit/${label}"
+            echo "::group::${label}"
+            curl --location --silent --show-error --fail-with-body \
+              --retry 2 --retry-delay 2 \
+              --dump-header "${output}.headers" \
+              --output "${output}.bin" \
+              --write-out 'HTTP=%{http_code} TYPE=%{content_type} BYTES=%{size_download} FINAL=%{url_effective}\n' \
+              "${url}" || {
+                echo "Download failed for ${label}"
+                tail -c 500 "${output}.bin" 2>/dev/null || true
+                echo
+                return 1
+              }
+            python - "${output}.bin" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          data = p.read_bytes()
+          print(f"FILE_BYTES={len(data)} MAGIC={data[:4]!r}")
+          if data[:4] == b'glTF':
+              print("RESULT=VALID_GLTF_CONTAINER_SIGNATURE")
+          else:
+              print("RESULT=NOT_A_GLTF_FILE")
+              print(data[:160].decode("utf-8", "replace"))
+          PY
+            echo "::endgroup::"
+          }
+          probe "creature-static.glb" "https://mint.gg/free-3d-models/download/scary-monster-creature.glb"
+          probe "creature-animated" "https://mint.gg/api/moving-packs/free/scary-monster-creature"
