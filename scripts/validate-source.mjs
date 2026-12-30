@@ -20,6 +20,7 @@ assert.match(ts, /if \(!hasKey\)/, 'Classroom door is key-gated');
 assert.match(ts, /requestPointerLock/, 'Desktop mouse-look is supported');
 assert.match(ts, /renderer\.shadowMap\.enabled = true/, 'Soft shadow rendering is enabled');
 assert.match(ts, /FogExp2\(0x171d22, 0\.012\)/, 'Atmospheric fog preserves hallway visibility');
+assert.match(ts, /const pulse = Math\.random\(\) > \.42 \? \.38 : 1\.0/, 'Emergency flicker never blacks out the playable hallway');
 assert.match(ts, /HemisphereLight\(0xc2d2df, 0x343039, 1\.65\)/, 'Ambient fill lighting keeps dark spaces readable');
 assert.match(ts, /0xc3d5dc, z === 16 \? 3\.2 : 4\.6, 14/, 'Hallway practical lights have sufficient output and overlap');
 assert.match(ts, /toneMappingExposure = 1\.18/, 'Exposure is calibrated for readable dark environments');
