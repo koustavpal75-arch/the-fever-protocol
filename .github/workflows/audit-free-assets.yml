@@ -35,6 +35,29 @@ jobs:
       - name: Inspect GLB structure, rig and animation clips
         run: python scripts/audit_glb.py /tmp/asset-audit/scary-monster-static.glb /tmp/asset-audit/scary-monster-animated.glb
 
+      - name: Inspect Poly Haven service pistol download options
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail \
+            -H "User-Agent: TheFeverProtocol/0.1 (https://github.com/koustavpal75-arch/the-fever-protocol; game asset audit)" \
+            https://api.polyhaven.com/files/service_pistol \
+            --output /tmp/asset-audit/service-pistol-files.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/asset-audit/service-pistol-files.json").read_text())
+          for fmt, resolutions in data.items():
+              if not isinstance(resolutions, dict):
+                  continue
+              for resolution, formats in resolutions.items():
+                  if not isinstance(formats, dict):
+                      continue
+                  for kind, details in formats.items():
+                      if isinstance(details, dict) and "url" in details:
+                          print(f"FORMAT={fmt}/{resolution}/{kind} BYTES={details.get('size')} URL={details['url']}")
+          PY
+
       - name: Enforce animated model requirements
         run: |
           python - <<'PY'
