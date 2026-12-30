@@ -22,5 +22,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run source validation
         run: npm run validate:source
+      - name: Audit bundled creature rig and animations
+        run: python scripts/audit_glb.py --require-animated src/assets/scary-monster-animated.glb
       - name: Build production bundle
         run: npm run build
