@@ -15,14 +15,17 @@ const objective = document.querySelector<HTMLDivElement>('#objective')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x090b10, 0.035);
+scene.fog = new THREE.FogExp2(0x10151a, 0.027);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, .05, 100);
 camera.rotation.order = 'YXZ';
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
 
 let world: RAPIER.World;
@@ -56,6 +59,33 @@ let hallwayBeat = 0, hallwayFlicker = 0, hallwayShadowTimer = 0;
 let hallwayShadow: THREE.Group | null = null;
 
 const mat = (color: number, roughness = .85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+function grungeMap(base: string, fleck: string, seed: number) {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+  let n = seed;
+  const random = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
+  for (let i = 0; i < 18000; i++) {
+    const a = random() * .22;
+    ctx.globalAlpha = a; ctx.fillStyle = fleck;
+    const x = random() * 512, y = random() * 512, size = .5 + random() * 3.5;
+    ctx.fillRect(x, y, size, size * (.5 + random() * 2));
+  }
+  ctx.globalAlpha = .12; ctx.strokeStyle = '#090b0d'; ctx.lineWidth = 2;
+  for (let i = 0; i < 42; i++) {
+    const x = random() * 512, y = random() * 512;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (random() - .5) * 34, y + 8 + random() * 42); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  return texture;
+}
+function textured(color: number, base: string, fleck: string, roughness = .88, metalness = 0, seed = 1) {
+  return new THREE.MeshStandardMaterial({ color, map: grungeMap(base, fleck, seed), roughness, metalness });
+}
 function box(name: string, p: THREE.Vector3, s: THREE.Vector3, m: THREE.Material, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), m);
   mesh.name = name; mesh.position.copy(p); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
@@ -293,10 +323,21 @@ async function buildWorld() {
   createViewmodel();
   createEnemy();
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
-  const sun = new THREE.DirectionalLight(0x9baac0, 1.1);
-  sun.position.set(-5, 9, 4); scene.add(sun);
+  const sun = new THREE.DirectionalLight(0x9baac0, 1.45);
+  sun.position.set(-5, 9, 4); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+  sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+  sun.shadow.bias = -.00025; scene.add(sun);
 
-  const floor = mat(0x42434a), wall = mat(0x68666a), dark = mat(0x24252c), wood = mat(0x493b30), metal = mat(0x30363d, .4, .6);
+  const floor = textured(0x77777a, '#4b4a48', '#aaa39a', .96, 0, 11);
+  const wall = textured(0xaaa5a0, '#77736e', '#c8c0b5', .94, 0, 27);
+  const dark = textured(0x55545a, '#24252a', '#65636a', .92, 0, 39);
+  const wood = textured(0x8c7158, '#49382b', '#b38b60', .82, 0, 53);
+  const metal = textured(0x737b80, '#30363d', '#879096', .42, .62, 67);
+  const trim = mat(0x292b30, .72, .18);
+  const stained = mat(0x3b302d, .95);
+  const coldGlass = new THREE.MeshPhysicalMaterial({ color: 0x71838a, roughness: .18, metalness: .12, transparent: true, opacity: .24 });
   box('Classroom floor', new THREE.Vector3(0, -.2, -5), new THREE.Vector3(14, .4, 24), floor);
   box('Ceiling', new THREE.Vector3(0, 4.1, -5), new THREE.Vector3(14, .3, 24), dark);
   box('Back wall', new THREE.Vector3(0, 2, -17), new THREE.Vector3(14, 4.2, .35), wall);
@@ -343,6 +384,31 @@ async function buildWorld() {
   }
   box('Teacher table', new THREE.Vector3(0, .85, -12.5), new THREE.Vector3(3.5, .18, 1.25), wood);
   box('Teacher table support', new THREE.Vector3(0, .4, -12.5), new THREE.Vector3(3.2, .7, .12), metal);
+  // Architectural trim, wall protection rails and neglected classroom details.
+  for (const x of [-6.72, 6.72]) {
+    box('Wall baseboard', new THREE.Vector3(x, .18, -5), new THREE.Vector3(.08, .28, 23.4), trim, false);
+    box('Wall dado rail', new THREE.Vector3(x, 1.18, -5), new THREE.Vector3(.07, .09, 23.4), trim, false);
+  }
+  for (const z of [-16.72, 6.72]) {
+    box('Wall baseboard', new THREE.Vector3(0, .18, z), new THREE.Vector3(13.3, .28, .07), trim, false);
+  }
+  // Scuffed, stained ceiling panels and a few abandoned classroom objects.
+  for (const z of [-13, -7, -1, 5]) {
+    box('Ceiling cross beam', new THREE.Vector3(0, 3.88, z), new THREE.Vector3(13.4, .12, .12), trim, false);
+  }
+  for (const [x, z] of [[-5.4, -2.2], [5.2, -10.4], [3.9, 2.2]] as const) {
+    const book = box('Forgotten exercise book', new THREE.Vector3(x, 1.17, z), new THREE.Vector3(.42, .055, .3), mat(0x66514a), false);
+    book.rotation.y = .22;
+    const paper = box('Loose paper', new THREE.Vector3(x + .28, 1.18, z + .12), new THREE.Vector3(.32, .012, .23), mat(0xb9b19e), false);
+    paper.rotation.y = -.3;
+  }
+  // Narrow, dirty window panes add depth and a cold exterior light source.
+  for (const z of [-12, -7, -2, 3]) {
+    box('Window frame', new THREE.Vector3(-6.78, 2.55, z), new THREE.Vector3(.12, 1.65, 2.2), trim, false);
+    box('Frosted window glass', new THREE.Vector3(-6.7, 2.55, z), new THREE.Vector3(.025, 1.42, 1.94), coldGlass, false);
+    box('Window mullion', new THREE.Vector3(-6.66, 2.55, z), new THREE.Vector3(.05, 1.48, .07), trim, false);
+    box('Window sill', new THREE.Vector3(-6.59, 1.72, z), new THREE.Vector3(.32, .09, 2.18), stained, false);
+  }
   for (const z of [3, -3, -9, -14]) {
     const fixture = new THREE.Mesh(new THREE.BoxGeometry(2.5, .08, .25), new THREE.MeshBasicMaterial({ color: 0xc4d2d0 }));
     fixture.position.set(0, 3.85, z); scene.add(fixture); light(0x9bb9bb, 3.6, 0, 3.55, z, 10);
