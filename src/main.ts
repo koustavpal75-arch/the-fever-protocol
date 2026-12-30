@@ -153,7 +153,7 @@ function updateHallwayHorror(dt: number) {
   }
   if (hallwayFlicker > 0) {
     hallwayFlicker = Math.max(0, hallwayFlicker - dt);
-    const pulse = Math.random() > .42 ? .12 : 1.0;
+    const pulse = Math.random() > .42 ? .38 : 1.0;
     hallwayLights.forEach((lamp, i) => { lamp.intensity = (i === 1 ? 1.05 : 1.65) * pulse; });
     hallwayBulbs.forEach((bulb, i) => { (bulb.material as THREE.MeshBasicMaterial).color.setHex(pulse < .2 ? 0x260c0a : (i === 1 ? 0xb12e25 : 0x9da7a8)); });
   } else if (hallwayLights.length) {
