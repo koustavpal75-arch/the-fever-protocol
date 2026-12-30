@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#20282d"/><stop offset="1" stop-color="#080c0f"/></linearGradient>
+ <linearGradient id="hall" x2="0" y2="1"><stop stop-color="#536068"/><stop offset="1" stop-color="#101619"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#465057"/><stop offset="1" stop-color="#111719"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<text x="65" y="85" fill="#f0eee8" font-family="Arial,sans-serif" font-size="28" font-weight="bold" letter-spacing="5">THE</text>
+<text x="65" y="150" fill="#f0eee8" font-family="Arial,sans-serif" font-size="66" font-weight="900">FEVER <tspan fill="#b52b2b">PROTOCOL</tspan></text>
+<text x="70" y="190" fill="#c7c9c6" font-family="Arial,sans-serif" font-size="22" letter-spacing="4">VISUAL DIRECTION • PROLOGUE / SCHOOL CORRIDOR</text>
+<!-- corridor perspective -->
+<path d="M120 240 L1080 240 L1450 760 L0 760Z" fill="url(#hall)" stroke="#657077" stroke-width="4"/>
+<path d="M120 240 L800 430 L1080 240Z" fill="#303b41"/>
+<path d="M0 760 L800 430 L1450 760Z" fill="url(#floor)"/>
+<path d="M120 240 L800 430 L0 760" fill="none" stroke="#7b8589" stroke-width="5"/>
+<path d="M1080 240 L800 430 L1450 760" fill="none" stroke="#7b8589" stroke-width="5"/>
+<!-- wall panels -->
+<g stroke="#899196" stroke-width="5" fill="#263238">
+ <path d="M40 340 L400 300 L400 650 L0 740Z"/><path d="M430 300 L600 282 L600 555 L430 610Z"/>
+ <path d="M980 282 L1130 300 L1220 620 L980 555Z"/><path d="M1160 305 L1380 340 L1500 740 L1240 650Z"/>
+</g>
+<g stroke="#758087" stroke-width="5" fill="#111a1e">
+ <path d="M70 380 L180 365 L180 560 L70 590Z"/><path d="M210 360 L330 345 L330 525 L210 550Z"/>
+ <path d="M1030 335 L1100 345 L1140 520 L1060 505Z"/><path d="M1175 360 L1285 380 L1345 580 L1225 550Z"/>
+</g>
+<!-- lights -->
+<g fill="#f6d7a2"><rect x="680" y="260" width="240" height="17" rx="8"/><rect x="735" y="350" width="130" height="12" rx="6"/><rect x="765" y="415" width="70" height="8" rx="4"/></g>
+<g fill="#ffcf8b" opacity=".22" filter="url(#glow)"><ellipse cx="800" cy="280" rx="230" ry="70"/><ellipse cx="800" cy="365" rx="130" ry="50"/></g>
+<!-- lockers -->
+<g fill="#29383f" stroke="#829096" stroke-width="3">
+ <path d="M1130 300 L1215 312 L1280 600 L1180 570Z"/><path d="M1220 315 L1310 330 L1380 630 L1285 605Z"/>
+</g>
+<g stroke="#a3aaab" stroke-width="3"><path d="M1170 350l45 8m-38 35l48 8m-35 35l50 8M1260 370l45 8m-38 35l48 8m-35 35l50 8"/></g>
+<!-- silhouette -->
+<g fill="#090d0f" stroke="#a4a9a6" stroke-width="3">
+ <ellipse cx="800" cy="500" rx="23" ry="31"/><path d="M780 530 Q750 550 757 615 L770 660 L790 660 L800 600 L812 660 L837 660 L845 600 Q850 550 820 530Z"/>
+ <path d="M770 550L735 620L750 632L785 585M830 550L865 615L850 630L815 585"/>
+</g>
+<circle cx="800" cy="575" r="95" fill="none" stroke="#d9d8d1" stroke-width="2" opacity=".5"/>
+<path d="M780 575h40M800 555v40" stroke="#fff" stroke-width="3"/>
+<!-- foreground pistol + gloved hands -->
+<g transform="translate(720 700) rotate(-8)">
+ <path d="M40 10h270l45 45h-315z" fill="#171d20" stroke="#aab0ae" stroke-width="5"/>
+ <path d="M125 52h105l-5 115h-95z" fill="#20282b" stroke="#8a9293" stroke-width="5"/>
+ <path d="M150 62h55v85h-55z" fill="#343b3c"/>
+ <path d="M45 15h230v-20H45z" fill="#4a5356" stroke="#b5b9b5" stroke-width="3"/>
+ <path d="M80 160q-50 0-65 45l-15 50h250l-30-80q-25-25-75-15z" fill="#171d20" stroke="#687176" stroke-width="5"/>
+ <path d="M215 165q55-5 100 35l60 65H250l-50-50z" fill="#1c2529" stroke="#687176" stroke-width="5"/>
+</g>
+<!-- HUD -->
+<rect x="55" y="790" width="300" height="65" rx="12" fill="#050809" opacity=".85"/>
+<text x="82" y="833" fill="#f1eee7" font-family="Arial" font-size="28" font-weight="bold">♥ 100  |  AMMO 15 / 45</text>
+<rect x="1130" y="35" width="420" height="290" rx="12" fill="#090d10" stroke="#8d9698" stroke-width="3"/>
+<text x="1160" y="80" fill="#f2eee7" font-family="Arial" font-size="28" font-weight="bold">ART DIRECTION</text>
+<g font-family="Arial" font-size="21" fill="#d5d9d6">
+ <text x="1160" y="130">01  Balanced practical lighting</text>
+ <text x="1160" y="178">02  Weathered school materials</text>
+ <text x="1160" y="226">03  Full-size pistol, natural grip</text>
+ <text x="1160" y="274">04  Gloved hands, visible detail</text>
+</g>
+<text x="65" y="245" fill="#f0d7a7" font-family="Arial" font-size="22">OBJECTIVE  •  FIND THE SECURITY OFFICE</text>
+<text x="65" y="880" fill="#9da6a8" font-family="Arial" font-size="16" letter-spacing="2">CONCEPT REFERENCE ONLY — NOT A SCREENSHOT OF THE CURRENT BUILD</text>
+</svg>
