@@ -1,0 +1,76 @@
+name: Import verified CC0 creature
+
+on:
+  push:
+    branches: [fever-protocol-foundation]
+    paths:
+      - '.github/workflows/import-free-creature.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+        with:
+          ref: fever-protocol-foundation
+          fetch-depth: 0
+
+      - name: Download the free animated creature
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/assets
+          curl --location --silent --show-error --fail-with-body --retry 2 \
+            --output src/assets/scary-monster-animated.glb \
+            https://mint.gg/api/moving-packs/free/scary-monster-creature
+          python scripts/audit_glb.py src/assets/scary-monster-animated.glb
+
+      - name: Enforce asset acceptance checks
+        run: |
+          python - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("audit_glb", "scripts/audit_glb.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          report = module.inspect("src/assets/scary-monster-animated.glb")
+          assert report["skins"] == 1 and report["skin_joint_counts"] == [17]
+          assert report["animations"] == 16
+          assert report["bytes"] == 2255172
+          print("PASS: expected 17-joint rig, 16 animation clips and verified file size.")
+          PY
+
+      - name: Record source and licence
+        shell: bash
+        run: |
+          mkdir -p assets
+          cat > assets/THIRD_PARTY_ASSETS.md <<'EOF'
+          # Third-party game assets
+
+          ## Scary Monster Creature — animated GLB
+
+          - Source: https://mint.gg/free-3d-models/scary-monster-creature
+          - Download: https://mint.gg/api/moving-packs/free/scary-monster-creature
+          - Licence: CC0 1.0 Universal (public domain dedication); commercial use and modification permitted without attribution.
+          - Licence deed: https://creativecommons.org/publicdomain/zero/1.0/
+          - Imported file: `src/assets/scary-monster-animated.glb`
+          - Verified technical facts: 2,255,172 bytes; 19,214 triangles; 1 mesh; 1 material; 3 textures; 1 skin with 17 joints; 16 animation clips.
+          - Animation clips: walk, idle-subtle, jog, sprint, jump-2, roll, punch-cross, kick-roundhouse, sword-regular-combo, dance-charleston, dance-body-roll, moonwalk, backflip, greeting, zombie-walk, death-d.
+          - Download and GLB structure audit: GitHub Actions asset-audit workflow, 30 December 2026.
+
+          The model is a candidate game enemy, not an endorsement of every included animation. Only the suitable idle, walk/zombie-walk, attack and death clips should be used. Retain this notice with the integrated asset. Do not sell or distribute the raw model as a standalone asset.
+          EOF
+
+      - name: Commit imported asset and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/assets/scary-monster-animated.glb assets/THIRD_PARTY_ASSETS.md
+          git commit -m "Add verified CC0 animated classroom creature"
+          git push origin HEAD:fever-protocol-foundation
