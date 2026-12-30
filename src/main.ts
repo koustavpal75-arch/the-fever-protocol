@@ -91,6 +91,27 @@ function grungeMap(base: string, fleck: string, seed: number) {
 function textured(color: number, base: string, fleck: string, roughness = .88, metalness = 0, seed = 1) {
   return new THREE.MeshStandardMaterial({ color, map: grungeMap(base, fleck, seed), roughness, metalness });
 }
+function polyHavenMaterial(role: 'floor' | 'wall', color: number, repeatX: number, repeatY: number) {
+  const loader = new THREE.TextureLoader();
+  const loadMap = (file: string, colorMap = false) => {
+    const texture = loader.load(new URL(`assets/materials/${role}/${file}`, document.baseURI).href);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    if (colorMap) texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  };
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    map: loadMap('basecolor.jpg', true),
+    normalMap: loadMap('normal.jpg'),
+    roughnessMap: loadMap('roughness.jpg'),
+    roughness: .92,
+    metalness: 0
+  });
+  material.normalScale.set(.72, .72);
+  return material;
+}
+
 function box(name: string, p: THREE.Vector3, s: THREE.Vector3, m: THREE.Material, solid = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), m);
   mesh.name = name; mesh.position.copy(p); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
@@ -466,8 +487,8 @@ async function buildWorld() {
   sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
   sun.shadow.bias = -.00025; scene.add(sun);
 
-  const floor = textured(0x858184, '#55504c', '#aaa39a', .96, 0, 11);
-  const wall = textured(0xb8b2aa, '#827d75', '#d2c9bd', .94, 0, 27);
+  const floor = polyHavenMaterial('floor', 0xffffff, 4, 4);
+  const wall = polyHavenMaterial('wall', 0xdedbd4, 2.5, 1.5);
   const dark = textured(0x55545a, '#24252a', '#65636a', .92, 0, 39);
   const wood = textured(0x8c7158, '#49382b', '#b38b60', .82, 0, 53);
   const metal = textured(0x737b80, '#30363d', '#879096', .42, .62, 67);
@@ -482,7 +503,7 @@ async function buildWorld() {
   box('Front wall L', new THREE.Vector3(-4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
   box('Front wall R', new THREE.Vector3(4.8, 2, 7), new THREE.Vector3(4.4, 4.2, .35), wall);
   // Connected school corridor beyond the classroom threshold.
-  box('Hallway floor', new THREE.Vector3(0, -.2, 19), new THREE.Vector3(5.2, .4, 26), mat(0x34343b));
+  box('Hallway floor', new THREE.Vector3(0, -.2, 19), new THREE.Vector3(5.2, .4, 26), floor);
   box('Hallway ceiling', new THREE.Vector3(0, 4.1, 19), new THREE.Vector3(5.2, .3, 26), dark);
   box('Hallway left wall', new THREE.Vector3(-2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
   box('Hallway right wall', new THREE.Vector3(2.65, 2, 19), new THREE.Vector3(.3, 4.2, 26), wall);
