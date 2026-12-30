@@ -241,6 +241,35 @@ function createEnemy() {
   enemyController.setMinSlopeSlideAngle(Math.PI / 3);
   enemyGroup.position.set(-4.6, .95, -14.3);
 }
+async function loadWeaponModel() {
+  const loader = new GLTFLoader();
+  try {
+    const url = new URL('assets/weapons/service-pistol/service_pistol_1k.gltf', document.baseURI).href;
+    const gltf = await loader.loadAsync(url);
+    const pistol = gltf.scene;
+    const woodenVariant = new Set([
+      'service_pistol_pistol_b',
+      'service_pistol_slide_b',
+      'service_pistol_hammer_b',
+      'service_pistol_trigger_b'
+    ]);
+    pistol.traverse(object => {
+      if (object.name.startsWith('service_pistol_')) object.visible = woodenVariant.has(object.name);
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    pistol.rotation.y = Math.PI / 2;
+    pistol.scale.setScalar(1.1);
+    pistol.position.set(0, -.165, 0);
+    // Replace only the six temporary gun meshes; keep the placeholder gloved hand/sleeve.
+    viewmodel.children.slice(0, 6).forEach(object => { object.visible = false; });
+    viewmodel.add(pistol);
+  } catch (error) {
+    console.warn('The CC0 service pistol could not be loaded; using the procedural fallback.', error);
+  }
+}
 async function loadEnemyModel() {
   const loader = new GLTFLoader();
   try {
@@ -386,7 +415,7 @@ async function buildWorld() {
   scene.add(camera);
   createViewmodel();
   createEnemy();
-  await loadEnemyModel();
+  await Promise.all([loadEnemyModel(), loadWeaponModel()]);
   scene.add(new THREE.HemisphereLight(0x9aa9b7, 0x17151a, 1.05));
   const sun = new THREE.DirectionalLight(0x9baac0, 1.45);
   sun.position.set(-5, 9, 4); sun.castShadow = true;
