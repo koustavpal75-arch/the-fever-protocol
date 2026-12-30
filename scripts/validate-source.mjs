@@ -55,7 +55,7 @@ assert.ok(existsSync(new URL('../public/assets/weapons/service-pistol/service_pi
 assert.ok(existsSync(new URL('../public/assets/weapons/service-pistol/service_pistol.bin', import.meta.url)), 'Pistol geometry buffer exists');
 assert.match(ts, /scary-monster-animated\.glb/, 'Locally bundled creature asset is referenced');
 assert.match(ts, /new THREE\.AnimationMixer/, 'Rigged enemy animation mixer is created');
-assert.match(ts, /playEnemyAnimation\('zombie-walk'/, 'Rigged creature chase animation is selected');
+assert.match(ts, /playEnemyAnimation\(enemyActions\.has\('zombie-walk'\) \? 'zombie-walk' : 'walk'\)/, 'Rigged creature chase animation selects the available authored walk clip');
 assert.match(ts, /playEnemyAnimation\('punch-cross'/, 'Rigged creature attack animation is selected');
 assert.match(ts, /playEnemyAnimation\('death-d'/, 'Rigged creature death animation is selected');
 assert.ok(existsSync(new URL('../src/assets/scary-monster-animated.glb', import.meta.url)), 'Verified CC0 animated creature asset exists');
