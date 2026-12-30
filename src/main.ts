@@ -53,7 +53,7 @@ const enemyFootLast = new Map<THREE.Bone, THREE.Vector3>();
 let enemyActualSpeed = 0;
 let enemyUsesRiggedModel = false;
 let enemyState: 'dormant' | 'idle' | 'chase' | 'attack' | 'dead' = 'dormant';
-let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0;
+let enemyAttackAnim = 0, enemyDeathTimer = 0, enemyAnimTime = 0, enemyAttackHitDone = false;
 let chapterTransitioned = false, chapterComplete = false;
 let doorBody: RAPIER.RigidBody | null = null;
 let enemyBody: RAPIER.RigidBody;
@@ -431,12 +431,21 @@ function damageEnemy(amount: number) {
   updateEnemyHealth();
   if (enemyHealth <= 0) {
     enemyAwake = false;
-    enemyState = 'dead'; enemyDeathTimer = .72;
+    enemyState = 'dead';
+    enemyAttackAnim = 0;
+    enemyDeathTimer = 1.35;
+    enemyFootLocks.clear();
     if (enemyUsesRiggedModel) {
-      const deathAction = playEnemyAnimation('death-d', .12, true);
-      if (deathAction) enemyDeathTimer = Math.max(.72, deathAction.getClip().duration);
+      const deathAction = playEnemyAnimation('death-d', .06, true);
+      if (deathAction) {
+        deathAction.timeScale = deathAction.getClip().duration / enemyDeathTimer;
+        deathAction.setEffectiveWeight(1);
+      } else {
+        enemyUsesRiggedModel = false;
+      }
     }
-    say('IT STOPS MOVING. FOR NOW.', 2800);
+    if (!enemyUsesRiggedModel) enemyVisual.scale.set(1, 1, 1);
+    say('TARGET DOWN.', 1600);
     objective.textContent = 'Reach the classroom door.';
   } else {
     say('HIT — ' + enemyHealth + ' REMAINING', 650);
@@ -458,8 +467,17 @@ function updateEnemy(dt: number) {
   enemyMixer?.update(dt);
   if (enemyState === 'dead') {
     enemyDeathTimer = Math.max(0, enemyDeathTimer - dt);
-    if (!enemyUsesRiggedModel) enemyVisual.scale.setScalar(Math.max(.02, enemyDeathTimer / .72));
-    if (enemyDeathTimer <= 0) { enemyGroup.visible = false; enemyState = 'dormant'; }
+    if (!enemyUsesRiggedModel) {
+      const fall = Math.max(.02, enemyDeathTimer / 1.35);
+      enemyVisual.scale.set(1, fall, 1);
+      enemyVisual.rotation.z = (1 - fall) * .95;
+    }
+    if (enemyDeathTimer <= 0) {
+      enemyGroup.visible = false;
+      enemyState = 'dormant';
+      enemyVisual.scale.set(1, 1, 1);
+      enemyVisual.rotation.set(0, 0, 0);
+    }
     return;
   }
   if (!enemyAwake || enemyHealth <= 0 || gameOver) return;
@@ -467,8 +485,18 @@ function updateEnemy(dt: number) {
   const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
   const distance = Math.hypot(dx, dz);
   enemyAttackCooldown = Math.max(0, enemyAttackCooldown - dt);
-  enemyAttackAnim = Math.max(0, enemyAttackAnim - dt);
-  if (distance > 1.42) {
+  if (enemyState === 'attack') {
+    enemyAttackAnim = Math.max(0, enemyAttackAnim - dt);
+    // The punch has a visible wind-up; damage is applied once at the impact frame.
+    if (!enemyAttackHitDone && enemyAttackAnim <= .42) {
+      enemyAttackHitDone = true;
+      const targetDistance = Math.hypot(camera.position.x - enemyBody.translation().x, camera.position.z - enemyBody.translation().z);
+      if (targetDistance <= 1.72) damagePlayer(12);
+      else say('THE CREATURE MISSES.', 550);
+    }
+    if (enemyAttackAnim <= 0) enemyState = distance <= 1.55 ? 'idle' : 'chase';
+  }
+  if (enemyState !== 'attack' && distance > 1.42) {
     enemyState = 'chase';
     const speed = 1.38;
     enemyController.computeColliderMovement(enemyCollider, {
@@ -481,13 +509,13 @@ function updateEnemy(dt: number) {
     if (enemyWalkAction) enemyWalkAction.timeScale = THREE.MathUtils.clamp(enemyActualSpeed / 1.2, .55, 1.45);
     enemyBody.setNextKinematicTranslation(next);
     enemyGroup.position.set(next.x, next.y, next.z);
-  } else if (enemyAttackCooldown <= 0) {
-    enemyAttackCooldown = 1.15;
-    enemyAttackAnim = Math.max(.34, enemyActions.get('punch-cross')?.getClip().duration ?? .34);
+  } else if (enemyState !== 'attack' && distance <= 1.55 && enemyAttackCooldown <= 0) {
+    enemyAttackCooldown = 1.35;
+    enemyAttackAnim = .72;
+    enemyAttackHitDone = false;
     enemyState = 'attack';
-    damagePlayer(12);
   }
-  if (enemyAttackAnim <= 0 && distance <= 1.42) enemyState = 'idle';
+  if (enemyState !== 'attack' && distance <= 1.55 && enemyAttackCooldown > 0) enemyState = 'idle';
   if (enemyUsesRiggedModel) {
     if (enemyState === 'chase') playEnemyAnimation(enemyActions.has('zombie-walk') ? 'zombie-walk' : 'walk');
     else if (enemyState === 'attack') playEnemyAnimation('punch-cross', .08, true);
