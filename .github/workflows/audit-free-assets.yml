@@ -134,7 +134,12 @@ jobs:
               for item in bundle.infolist():
                   if not item.is_dir():
                       print(f"ARCHIVE_FILE {item.file_size} {item.filename}")
+              arms_name = "Blacksite-Operators/models_glb/player_arms_firstperson.glb"
+              arms = pathlib.Path("/tmp/asset-audit/player_arms_firstperson.glb")
+              arms.write_bytes(bundle.read(arms_name))
+              print("EXTRACTED_FPS_ARMS_BYTES", arms.stat().st_size)
           PY
+          python scripts/audit_glb.py /tmp/asset-audit/player_arms_firstperson.glb
 
       - name: Download and inspect 1K pistol model and dependencies
         shell: bash
