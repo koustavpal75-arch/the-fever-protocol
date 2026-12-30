@@ -657,9 +657,11 @@ async function buildWorld() {
     ray.rotation.z = i * Math.PI / 4; scene.add(ray);
   }
 
-  body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, .95, 5.2));
-  collider = world.createCollider(rapier.ColliderDesc.capsule(.48, .28).setFriction(0), body);
-  camera.position.set(0, 1.58, 5.2);
+  // Human-scale player capsule: 1.88 m total height, grounded at floor level.
+  body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, .96, 5.2));
+  collider = world.createCollider(rapier.ColliderDesc.capsule(.62, .32).setFriction(0), body);
+  // Eye height is measured from the capsule centre, not from the floor.
+  camera.position.set(0, 1.70, 5.2);
   loading.style.opacity = '0'; setTimeout(() => loading.remove(), 900);
 }
 function nearestTarget(): Target | null {
@@ -731,9 +733,19 @@ function move(dt: number) {
   controller.computeColliderMovement(collider, { x: requestedX, y: -7 * dt, z: requestedZ });
   const delta = controller.computedMovement(), p = body.translation();
   const resolvedHorizontal = Math.hypot(delta.x, delta.z);
-  // Lower the weapon only when Rapier actually clips requested horizontal movement.
-  // Ordinary movement, looking down, and vertical floor contact do not trigger it.
-  weaponObstacleTarget = requestedHorizontal > .035 && resolvedHorizontal + .025 < requestedHorizontal ? 1 : 0;
+  // Detect nearby geometry in front of the player, where the long viewmodel extends
+  // beyond the character capsule. A horizontal probe avoids false triggers from looking down.
+  const weaponProbeOrigin = camera.position.clone().add(new THREE.Vector3(0, -.12, 0));
+  const weaponProbeDirection = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+  raycaster.set(weaponProbeOrigin, weaponProbeDirection);
+  raycaster.near = 0;
+  raycaster.far = 1.45;
+  const weaponObstruction = raycaster.intersectObjects(scene.children, true).find(hit => !isViewmodelObject(hit.object));
+  const proximityBlend = weaponObstruction
+    ? THREE.MathUtils.clamp((1.35 - weaponObstruction.distance) / .72, 0, 1)
+    : 0;
+  const movementBlocked = requestedHorizontal > .035 && resolvedHorizontal + .025 < requestedHorizontal;
+  weaponObstacleTarget = Math.max(proximityBlend, movementBlocked ? .65 : 0);
   const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
   body.setNextKinematicTranslation(next);
   camera.position.set(next.x, next.y + .63, next.z);
@@ -761,9 +773,11 @@ function animate() {
     const moving = Math.min(1, Math.hypot(moveX, moveY) + (keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') ? .5 : 0));
     const t = clock.elapsedTime;
     weaponObstacleBlend = THREE.MathUtils.damp(weaponObstacleBlend, weaponObstacleTarget, weaponObstacleTarget ? 11 : 6, dt);
-    viewmodel.position.y = -.31 - weaponObstacleBlend * .22 + Math.sin(t * 9) * .008 * moving - recoil * .45;
+    viewmodel.position.y = -.31 - weaponObstacleBlend * .25 + Math.sin(t * 9) * .008 * moving - recoil * .45;
     viewmodel.position.x = .34 + weaponObstacleBlend * .035 + Math.cos(t * 4.5) * .006 * moving;
-    viewmodel.rotation.x = -.04 - weaponObstacleBlend * .38 - recoil * 1.8;
+    // Pull the complete weapon-and-arms assembly back toward the camera before it reaches a wall.
+    viewmodel.position.z = -.52 + weaponObstacleBlend * .48;
+    viewmodel.rotation.x = -.04 - weaponObstacleBlend * .32 - recoil * 1.8;
     if (messageTime > 0) { messageTime -= dt; if (messageTime <= 0) message.textContent = ''; }
     world.step();
     if (enemyAwake) { const ep = enemyBody.translation(); enemyGroup.position.set(ep.x, ep.y, ep.z); }
