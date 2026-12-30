@@ -35,6 +35,7 @@ let collider: RAPIER.Collider;
 let controller: RAPIER.KinematicCharacterController;
 const clock = new THREE.Clock();
 const raycaster = new THREE.Raycaster();
+const weaponProbeRaycaster = new THREE.Raycaster();
 const keys = new Set<string>();
 const targets: Target[] = [];
 let viewmodel: THREE.Group;
@@ -737,10 +738,10 @@ function move(dt: number) {
   // beyond the character capsule. A horizontal probe avoids false triggers from looking down.
   const weaponProbeOrigin = camera.position.clone().add(new THREE.Vector3(0, -.12, 0));
   const weaponProbeDirection = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
-  raycaster.set(weaponProbeOrigin, weaponProbeDirection);
-  raycaster.near = 0;
-  raycaster.far = 1.45;
-  const weaponObstruction = raycaster.intersectObjects(scene.children, true).find(hit => !isViewmodelObject(hit.object));
+  weaponProbeRaycaster.set(weaponProbeOrigin, weaponProbeDirection);
+  weaponProbeRaycaster.near = 0;
+  weaponProbeRaycaster.far = 1.45;
+  const weaponObstruction = weaponProbeRaycaster.intersectObjects(scene.children, true).find(hit => !isViewmodelObject(hit.object));
   const proximityBlend = weaponObstruction
     ? THREE.MathUtils.clamp((1.35 - weaponObstruction.distance) / .72, 0, 1)
     : 0;
@@ -748,7 +749,7 @@ function move(dt: number) {
   weaponObstacleTarget = Math.max(proximityBlend, movementBlocked ? .65 : 0);
   const next = { x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z };
   body.setNextKinematicTranslation(next);
-  camera.position.set(next.x, next.y + .63, next.z);
+  camera.position.set(next.x, next.y + .74, next.z);
 }
 function updateChapterProgress(dt: number) {
   if (doorOpen && !chapterTransitioned && camera.position.z > 9.2) {
