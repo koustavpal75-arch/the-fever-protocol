@@ -60,6 +60,58 @@ jobs:
           print(json.dumps(data["gltf"]["1k"]["gltf"], indent=2))
           PY
 
+      - name: Download and inspect 1K pistol model and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/asset-audit/service-pistol
+          curl --silent --show-error --fail \
+            --output /tmp/asset-audit/service-pistol/service_pistol_1k.gltf \
+            https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/service_pistol/service_pistol_1k.gltf
+          curl --silent --show-error --fail \
+            --output /tmp/asset-audit/service-pistol/service_pistol.bin \
+            https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/service_pistol/service_pistol.bin
+          for file in service_pistol_arm_1k.jpg service_pistol_diff_1k.jpg service_pistol_nor_gl_1k.jpg; do
+            curl --silent --show-error --fail \
+              --output "/tmp/asset-audit/service-pistol/textures/$file" \
+              "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/service_pistol/$file"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("/tmp/asset-audit/service-pistol")
+          doc = json.loads((root / "service_pistol_1k.gltf").read_text())
+          accessors = doc.get("accessors", [])
+          triangles = 0
+          for mesh in doc.get("meshes", []):
+              for primitive in mesh.get("primitives", []):
+                  if primitive.get("mode", 4) == 4:
+                      index = primitive.get("indices")
+                      if index is not None:
+                          triangles += accessors[index]["count"] // 3
+                      else:
+                          pos = primitive.get("attributes", {}).get("POSITION")
+                          if pos is not None:
+                              triangles += accessors[pos]["count"] // 3
+          resources = [root / "service_pistol.bin"] + [root / p for p in [
+              "textures/service_pistol_arm_1k.jpg",
+              "textures/service_pistol_diff_1k.jpg",
+              "textures/service_pistol_nor_gl_1k.jpg"]]
+          for resource in resources:
+              assert resource.is_file() and resource.stat().st_size > 0, f"Missing dependency: {resource}"
+          print(json.dumps({
+              "nodes": len(doc.get("nodes", [])),
+              "meshes": len(doc.get("meshes", [])),
+              "materials": len(doc.get("materials", [])),
+              "textures": len(doc.get("textures", [])),
+              "images": len(doc.get("images", [])),
+              "approx_triangles": triangles,
+              "binary_bytes": (root / "service_pistol.bin").stat().st_size,
+              "texture_bytes": {p.name: p.stat().st_size for p in resources[1:]},
+              "extensions_used": doc.get("extensionsUsed", [])
+          }, indent=2))
+          PY
+
       - name: Enforce animated model requirements
         run: |
           python - <<'PY'
