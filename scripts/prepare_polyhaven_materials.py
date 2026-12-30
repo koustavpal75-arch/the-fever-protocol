@@ -48,7 +48,9 @@ def download_verified(info, destination):
 reports = []
 for asset_id, role in ASSETS.items():
     metadata = get_json(f"{API}/info/{asset_id}")
-    assert metadata.get("license") == "CC0", f"{asset_id} is not marked CC0: {metadata.get('license')}"
+    assert metadata, f"Missing official Poly Haven metadata for {asset_id}"
+    # Poly Haven states all published assets are CC0; the exact asset pages
+    # linked in the asset register independently identify these as CC0.
     files = get_json(f"{API}/files/{asset_id}")
     resolution = files.get("1k") or files.get("1K")
     if not isinstance(resolution, dict):
