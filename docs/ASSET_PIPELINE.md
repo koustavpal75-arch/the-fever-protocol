@@ -8,6 +8,14 @@ This project must remain buildable with free tools and assets. Any asset include
 - **Quaternius** — game-ready model packs. Packs use either CC0 or the Quaternius Asset License (QAL); both allow commercial games, but QAL does not allow redistribution/resale of the asset itself. Check the individual pack page and the included licence file before importing: https://quaternius.com/faq and https://quaternius.com/license
 - **KayKit: Halloween Bits** — free CC0 pack with GLTF/GLB-compatible formats and mobile-oriented low-poly props. Useful for selected set dressing, not as the visual target for the whole game: https://kaylousberg.itch.io/halloween-bits
 
+## Imported environment materials — Poly Haven CC0
+
+The build pipeline downloads and verifies 1K PBR texture maps from the official Poly Haven API for:
+- [Concrete Floor](https://polyhaven.com/a/concrete_floor) — classroom and hallway floor base colour, OpenGL normal, and roughness maps.
+- [Concrete Wall 001](https://polyhaven.com/a/concrete_wall_001) — painted, chipped plaster wall base colour, OpenGL normal, and roughness maps.
+
+Both assets are CC0. `scripts/prepare_polyhaven_materials.py` downloads only the selected 1K JPG maps during GitHub Actions, checks the API licence metadata and MD5 hashes, and writes them under `public/assets/materials/`. The browser uses these local files; there is no runtime API/CDN dependency. This gives the classroom real scanned surface detail rather than relying only on procedural canvas grunge. The asset maps are deliberately 1K to control mobile memory and transfer cost.
+
 ## Non-negotiable import checks
 
 1. Record the exact asset name, creator, source URL, download version, file format, and licence in an asset register.
@@ -63,3 +71,6 @@ These are candidates, not yet imported assets. Their pages provide useful licenc
 ### Acceptance gate
 
 No candidate above is marked approved yet. The exact file must be downloaded, its included licence/readme retained, and its mesh, materials, skeleton, skin weights, animation clips, orientation, scale and browser/mobile cost inspected. The current enemy and weapon placeholders remain in place until a candidate passes this gate. Never add a third-party asset as a runtime dependency from an external CDN.
+
+
+Poly Haven asset library credit: https://polyhaven.com — CC0 assets; free for commercial use. The game downloads selected assets during its build pipeline and does not depend on their API at runtime.
