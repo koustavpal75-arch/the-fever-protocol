@@ -261,7 +261,7 @@ async function loadWeaponModel(): Promise<THREE.Group | null> {
       }
     });
     pistol.rotation.y = Math.PI / 2;
-    pistol.scale.setScalar(1.1);
+    pistol.scale.setScalar(1.3);
     pistol.position.set(0, -.165, 0);
     // Replace only the six temporary gun meshes; the hand/sleeve remains until rigged arms load.
     viewmodel.children.slice(0, 6).forEach(object => { object.visible = false; });
@@ -293,8 +293,10 @@ async function loadFpsArmsModel(pistol: THREE.Group | null) {
     if (pistol) {
       viewmodel.remove(pistol);
       // BLACKSITE arms use +X as forward and place the right hand at the pistol-grip origin.
-      // The Poly Haven mesh is shifted so its wooden grip meets that hand.
+      // Keep the weapon's grip origin fixed while increasing its visible scale.
+      // This makes the sidearm read at a proper first-person size without moving the grip pivot.
       pistol.rotation.set(0, 0, 0);
+      pistol.scale.setScalar(1.3);
       pistol.position.set(.05, -.165, 0);
       arms.add(pistol);
     }
