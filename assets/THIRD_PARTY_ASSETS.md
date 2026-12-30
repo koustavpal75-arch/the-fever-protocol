@@ -27,3 +27,15 @@ The model is a candidate game enemy, not an endorsement of every included animat
 - Download and dependency audit: GitHub Actions, 30 December 2026.
 
 Do not redistribute the raw model as a standalone asset.
+
+## BLACKSITE OPERATORS — first-person arms (CI-embedded only)
+
+- Creator: Fatbiscuit66.
+- Source: https://fatbiscuit66.itch.io/blacksite-operators
+- Download: free first-person arms file from the 62 MB pack; retrieved in CI using the public itch.io file endpoint.
+- Licence: creator's included custom licence. Unlimited commercial and non-commercial game use, no attribution required. It prohibits sharing the raw model/texture files as standalone files or asset packs. Exact original text is preserved in `assets/BLACKSITE_OPERATORS_LICENSE.txt`.
+- Selected file: `Blacksite-Operators/models_glb/player_arms_firstperson.glb` (2,546,124 bytes).
+- The source README describes camo sleeves and gloved hands in a two-handed rifle grip; right hand on the pistol grip, left under the handguard; forward axis +X; origin at pistol grip.
+- Technical audit: 5,420 triangles; one 7-joint skin (chest, upper arms, forearms, hands); 5 materials including `GloveDark` and `CamoFabric`; 9 embedded textures; no animation clips.
+- Import policy: the raw GLB is **not committed to the public repository**. A CI preparation script downloads it, verifies the included licence and GLB structure, then embeds it in the compiled game bundle for in-game use. Do not publish the raw archive or extracted GLB.
+- Limitation: fingers are part of the pre-posed glove mesh and have no individual bones; the arm/forearm/hand joints are poseable. The pack's hand pose is designed for a rifle, so its fit to the current pistol must be checked and may need adjustment.
