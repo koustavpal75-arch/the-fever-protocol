@@ -142,6 +142,9 @@ jobs:
               rifleman = pathlib.Path("/tmp/asset-audit/operator_rifleman.glb")
               rifleman.write_bytes(bundle.read(rifleman_name))
               print("EXTRACTED_RIFLEMAN_BYTES", rifleman.stat().st_size)
+              for name in ("Blacksite-Operators/README.txt", "Blacksite-Operators/LICENSE.txt"):
+                  print(f"\n--- {name} ---")
+                  print(bundle.read(name).decode("utf-8", "replace"))
           PY
           python scripts/audit_glb.py /tmp/asset-audit/player_arms_firstperson.glb /tmp/asset-audit/operator_rifleman.glb
 
