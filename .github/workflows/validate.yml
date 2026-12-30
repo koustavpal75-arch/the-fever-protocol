@@ -24,5 +24,7 @@ jobs:
         run: npm run validate:source
       - name: Audit bundled creature rig and animations
         run: python scripts/audit_glb.py --require-animated src/assets/scary-monster-animated.glb
+      - name: Audit bundled pistol model and texture dependencies
+        run: python scripts/audit_gltf.py public/assets/weapons/service-pistol/service_pistol_1k.gltf
       - name: Build production bundle
         run: npm run build
