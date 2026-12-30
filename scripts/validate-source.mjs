@@ -57,6 +57,8 @@ assert.match(ts, /scary-monster-animated\.glb/, 'Locally bundled creature asset 
 assert.match(ts, /new THREE\.AnimationMixer/, 'Rigged enemy animation mixer is created');
 assert.match(ts, /playEnemyAnimation\(enemyActions\.has\('zombie-walk'\) \? 'zombie-walk' : 'walk'\)/, 'Rigged creature chase animation selects the available authored walk clip');
 assert.match(ts, /playEnemyAnimation\('punch-cross'/, 'Rigged creature attack animation is selected');
+assert.match(ts, /if \(enemyCurrentClip === name\)[\s\S]*?if \(once\)[\s\S]*?next\.stop\(\)/, 'A repeated one-shot enemy attack restarts its authored animation');
+assert.match(ts, /attackAction\.timeScale = attackAction\.getClip\(\)\.duration \/ \.72/, 'Enemy punch animation fits the authored attack wind-up and impact window');
 assert.match(ts, /playEnemyAnimation\('death-d'/, 'Rigged creature death animation is selected');
 assert.ok(existsSync(new URL('../src/assets/scary-monster-animated.glb', import.meta.url)), 'Verified CC0 animated creature asset exists');
 assert.ok(existsSync(new URL('../assets/THIRD_PARTY_ASSETS.md', import.meta.url)), 'Third-party asset provenance and licence are recorded');
