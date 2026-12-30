@@ -88,6 +88,13 @@ assert.match(ts, /world\.removeRigidBody\(doorBody\)/, 'Opening the door removes
 assert.match(ts, /Hallway floor/, 'Connected hallway geometry exists');
 assert.match(ts, /enemyGroup\.visible = true/, 'Waking the encounter reveals the enemy');
 assert.match(ts, /function damageEnemy\(amount: number\)/, 'Enemy health and damage are implemented');
+assert.match(ts, /enemyAttackHitDone = false/, 'Each enemy attack has a fresh one-hit impact gate');
+assert.match(ts, /enemyAttackCooldown = 1\.35/, 'Enemy attack cycle repeats after a readable recovery interval');
+assert.match(ts, /enemyAttackAnim = \.72/, 'Enemy attack includes a visible wind-up and recovery window');
+assert.match(ts, /if \(!enemyAttackHitDone && enemyAttackAnim <= \.42\)/, 'Enemy damage is applied once at the punch impact frame');
+assert.match(ts, /enemyDeathTimer = 1\.35/, 'Enemy death remains visible for a short, bounded animation window');
+assert.match(ts, /deathAction\.timeScale = deathAction\.getClip\(\)\.duration \/ enemyDeathTimer/, 'Authored death animation is retimed to the visible death window');
+assert.match(ts, /say\('TARGET DOWN\.', 1600\)/, 'Enemy death feedback appears immediately');
 assert.match(ts, /function damagePlayer\(amount: number\)/, 'Player health and damage are implemented');
 assert.match(ts, /enemyController\.computeColliderMovement/, 'Enemy movement uses obstacle-aware controller');
 assert.match(ts, /raycaster\.intersectObjects\(scene\.children, true\)/, 'Combat uses scene raycasting');
