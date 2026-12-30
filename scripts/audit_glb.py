@@ -39,6 +39,11 @@ def inspect(path):
                     if position is not None:
                         triangles += accessors[position].get("count", 0) // 3
     skins = document.get("skins", [])
+    nodes = document.get("nodes", [])
+    skin_joint_names = [
+        [nodes[index].get("name", f"node-{index}") for index in skin.get("joints", [])]
+        for skin in skins
+    ]
     animations = []
     for animation in document.get("animations", []):
         animations.append(animation.get("name", "(unnamed)"))
@@ -49,8 +54,10 @@ def inspect(path):
         "gltf_version": document.get("asset", {}).get("version"),
         "generator": document.get("asset", {}).get("generator"),
         "scenes": len(document.get("scenes", [])),
-        "nodes": len(document.get("nodes", [])),
+        "nodes": len(nodes),
+        "node_names": [node.get("name") for node in nodes],
         "meshes": len(meshes),
+        "mesh_names": [mesh.get("name") for mesh in meshes],
         "materials": len(document.get("materials", [])),
         "textures": len(document.get("textures", [])),
         "images": len(document.get("images", [])),
@@ -58,6 +65,7 @@ def inspect(path):
         "approx_triangles": triangles,
         "skins": len(skins),
         "skin_joint_counts": bone_counts,
+        "skin_joint_names": skin_joint_names,
         "animations": len(animations),
         "animation_names": animations,
         "extensions_used": document.get("extensionsUsed", []),
