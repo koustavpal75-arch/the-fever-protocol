@@ -16,7 +16,7 @@ const objective = document.querySelector<HTMLDivElement>('#objective')!;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090b10);
-scene.fog = new THREE.FogExp2(0x171d22, 0.012);
+scene.fog = new THREE.FogExp2(0x171d22, 0.008);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, .05, 100);
 camera.rotation.order = 'YXZ';
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -24,7 +24,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.32;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
@@ -166,9 +166,13 @@ function updateHallwayHorror(dt: number) {
 }
 function createViewmodel() {
   viewmodel = new THREE.Group();
-  viewmodel.position.set(.34, -.31, -.58);
+  viewmodel.position.set(.29, -.27, -.52);
   viewmodel.rotation.set(-.04, -.08, 0);
   camera.add(viewmodel);
+  // A restrained camera-attached fill keeps the weapon and gloves readable in dark rooms.
+  const viewmodelFill = new THREE.PointLight(0xc8d8e4, 2.1, 4.8, 2);
+  viewmodelFill.position.set(-.45, .55, -1.15);
+  camera.add(viewmodelFill);
 
   const darkSteel = new THREE.MeshStandardMaterial({ color: 0x252a30, metalness: .78, roughness: .3 });
   const slideMat = new THREE.MeshStandardMaterial({ color: 0x454c52, metalness: .82, roughness: .24 });
@@ -261,7 +265,7 @@ async function loadWeaponModel(): Promise<THREE.Group | null> {
       }
     });
     pistol.rotation.y = Math.PI / 2;
-    pistol.scale.setScalar(1.3);
+    pistol.scale.setScalar(1.55);
     pistol.position.set(0, -.165, 0);
     // Replace only the six temporary gun meshes; the hand/sleeve remains until rigged arms load.
     viewmodel.children.slice(0, 6).forEach(object => { object.visible = false; });
@@ -296,7 +300,7 @@ async function loadFpsArmsModel(pistol: THREE.Group | null) {
       // Keep the weapon's grip origin fixed while increasing its visible scale.
       // This makes the sidearm read at a proper first-person size without moving the grip pivot.
       pistol.rotation.set(0, 0, 0);
-      pistol.scale.setScalar(1.3);
+      pistol.scale.setScalar(1.55);
       pistol.position.set(.05, -.165, 0);
       arms.add(pistol);
     }
@@ -454,16 +458,16 @@ async function buildWorld() {
   createEnemy();
   const [, pistolModel] = await Promise.all([loadEnemyModel(), loadWeaponModel()]);
   await loadFpsArmsModel(pistolModel);
-  scene.add(new THREE.HemisphereLight(0xc2d2df, 0x343039, 1.65));
+  scene.add(new THREE.HemisphereLight(0xc2d2df, 0x343039, 2.15));
   const sun = new THREE.DirectionalLight(0xb5c6d6, 2.0);
-  sun.position.set(-5, 9, 4); sun.castShadow = true;
+  sun.position.set(-5, 9, 4); sun.intensity = 2.35; sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
   sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
   sun.shadow.bias = -.00025; scene.add(sun);
 
-  const floor = textured(0x77777a, '#4b4a48', '#aaa39a', .96, 0, 11);
-  const wall = textured(0xaaa5a0, '#77736e', '#c8c0b5', .94, 0, 27);
+  const floor = textured(0x858184, '#55504c', '#aaa39a', .96, 0, 11);
+  const wall = textured(0xb8b2aa, '#827d75', '#d2c9bd', .94, 0, 27);
   const dark = textured(0x55545a, '#24252a', '#65636a', .92, 0, 39);
   const wood = textured(0x8c7158, '#49382b', '#b38b60', .82, 0, 53);
   const metal = textured(0x737b80, '#30363d', '#879096', .42, .62, 67);
@@ -471,7 +475,7 @@ async function buildWorld() {
   const stained = mat(0x3b302d, .95);
   const coldGlass = new THREE.MeshPhysicalMaterial({ color: 0x71838a, roughness: .18, metalness: .12, transparent: true, opacity: .24 });
   box('Classroom floor', new THREE.Vector3(0, -.2, -5), new THREE.Vector3(14, .4, 24), floor);
-  box('Ceiling', new THREE.Vector3(0, 4.1, -5), new THREE.Vector3(14, .3, 24), dark);
+  box('Ceiling', new THREE.Vector3(0, 4.1, -5), new THREE.Vector3(14, .3, 24), textured(0x77777a, '#393a3d', '#77777a', .94, 0, 41));
   box('Back wall', new THREE.Vector3(0, 2, -17), new THREE.Vector3(14, 4.2, .35), wall);
   box('Left wall', new THREE.Vector3(-7, 2, -5), new THREE.Vector3(.35, 4.2, 24), wall);
   box('Right wall', new THREE.Vector3(7, 2, -5), new THREE.Vector3(.35, 4.2, 24), wall);
@@ -546,6 +550,11 @@ async function buildWorld() {
     fixture.position.set(0, 3.85, z); scene.add(fixture); light(0xb9d3dc, 4.8, 0, 3.55, z, 14);
   }
   light(0xc33b31, 3.2, -6.4, 2.8, 5.8, 11);
+  // Classroom practicals: overlapping pools of warm/cold light prevent the playable room crushing to black.
+  light(0xffd7a0, 7.0, -2.8, 3.35, -13.0, 13);
+  light(0xd6e5ef, 6.0, 2.8, 3.35, -6.0, 13);
+  light(0xffd7a0, 6.5, -2.0, 3.35, 1.0, 13);
+  light(0x9ab8d0, 2.8, -5.8, 2.8, -5.0, 10);
 
   const door = box('Classroom door', new THREE.Vector3(0, 1.55, 6.77), new THREE.Vector3(1.7, 3.1, .16), mat(0x49372e), false);
   doorBody = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(0, 1.55, 6.77));
